@@ -51,7 +51,9 @@
 	 * @returns {string}
 	 */
 	function when( utc ) {
-		return utc ? dates.format( new Date( utc.replace( ' ', 'T' ) + 'Z' ) ) : words.never;
+		const date = utc ? new Date( utc.replace( ' ', 'T' ) + 'Z' ) : null;
+
+		return date && ! Number.isNaN( date.getTime() ) ? dates.format( date ) : words.never;
 	}
 
 	/**
