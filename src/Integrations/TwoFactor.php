@@ -43,15 +43,29 @@ final class TwoFactor {
 	 */
 	public function hooks(): void {
 		add_filter( 'two_factor_providers', array( $this, 'providers' ) );
+		add_filter( 'two_factor_provider_classname_' . $this->key(), array( $this, 'class_name' ) );
 	}
 
 	/**
-	 * Add the passkey provider.
+	 * The key Two Factor knows the provider by, and saves in each account's
+	 * enabled list: the plugin's prefix, so two plugins bundling this never
+	 * answer for each other's passkeys. Not the class name Two Factor would
+	 * use by default -- a namespaced name loses its backslashes on its way
+	 * into user meta, and the saved choice would never match again.
 	 *
-	 * Two Factor keys providers by class name and builds each with no
-	 * arguments, so the engine is handed over before it asks. Its key is
-	 * this copy's own class name -- prefixed in each plugin that bundles the
-	 * library -- so two plugins never answer for each other's passkeys.
+	 * @since 1.0.0
+	 *
+	 * @return string
+	 */
+	public function key(): string {
+		return $this->passkeys->context() . '_passkey';
+	}
+
+	/**
+	 * Add the passkey provider, with no file: the autoloader has it.
+	 *
+	 * Two Factor builds each provider with no arguments, so the engine and
+	 * key are handed over before it asks.
 	 *
 	 * @since 1.0.0
 	 *
@@ -66,10 +80,21 @@ final class TwoFactor {
 			return $providers;
 		}
 
-		Provider::use( $this->passkeys );
+		Provider::use( $this->passkeys, $this->key() );
 
-		$providers[ Provider::class ] = '';
+		$providers[ $this->key() ] = '';
 
 		return $providers;
+	}
+
+	/**
+	 * The class behind the key.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string
+	 */
+	public function class_name(): string {
+		return Provider::class;
 	}
 }

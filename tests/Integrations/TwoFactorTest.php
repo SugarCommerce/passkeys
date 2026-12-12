@@ -74,10 +74,15 @@ final class TwoFactorTest extends TestCase {
 		parent::tearDown();
 	}
 
-	public function test_it_is_offered_by_its_own_class_name(): void {
-		$providers = ( new TwoFactor( $this->passkeys ) )->providers( array( 'Two_Factor_Totp' => '/path' ) );
+	public function test_it_is_offered_under_a_key_that_survives_user_meta(): void {
+		$integration = new TwoFactor( $this->passkeys );
+		$integration->hooks();
+		$providers = $integration->providers( array( 'Two_Factor_Totp' => '/path' ) );
 
-		$this->assertSame( array( 'Two_Factor_Totp', Provider::class ), array_keys( $providers ) );
+		// update_user_meta() unslashes, so a namespaced class name would not.
+		$this->assertSame( array( 'Two_Factor_Totp', 'test_passkey' ), array_keys( $providers ) );
+		$this->assertSame( Provider::class, apply_filters( 'two_factor_provider_classname_test_passkey', 'test_passkey', '' ) );
+		$this->assertSame( 'test_passkey', Provider::get_instance()->get_key() );
 	}
 
 	public function test_it_is_available_only_to_an_account_with_a_passkey(): void {

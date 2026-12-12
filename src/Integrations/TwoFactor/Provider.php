@@ -31,7 +31,8 @@ use WP_User;
  * PIN or face, since the password already counted as one factor.
  *
  * Only loaded once Two Factor is (TwoFactor::providers()), so the class it
- * extends exists.
+ * extends exists. Two Factor finds it by key, through its
+ * `two_factor_provider_classname_{key}` filter.
  *
  * @since 1.0.0
  */
@@ -50,16 +51,30 @@ final class Provider extends Two_Factor_Provider {
 	private static ?Passkeys $passkeys = null;
 
 	/**
-	 * Hand over the engine, before Two Factor builds the provider.
+	 * The key Two Factor knows it by (TwoFactor::key()).
+	 */
+	private static string $key = '';
+
+	/**
+	 * Hand over the engine and key, before Two Factor builds the provider.
 	 *
 	 * @since 1.0.0
 	 *
 	 * @param Passkeys $passkeys The engine.
+	 * @param string   $key      The key.
 	 *
 	 * @return void
 	 */
-	public static function use( Passkeys $passkeys ): void {
+	public static function use( Passkeys $passkeys, string $key ): void {
 		self::$passkeys = $passkeys;
+		self::$key      = $key;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_key() {
+		return self::$key;
 	}
 
 	/**
@@ -176,7 +191,7 @@ final class Provider extends Two_Factor_Provider {
 	 * Hook the profile row once Two Factor builds the provider.
 	 */
 	protected function __construct() {
-		add_action( 'two_factor_user_options_' . self::class, array( $this, 'user_options' ) );
+		add_action( 'two_factor_user_options_' . self::$key, array( $this, 'user_options' ) );
 		parent::__construct();
 	}
 }
