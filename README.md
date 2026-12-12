@@ -60,6 +60,9 @@ add_action( 'myplugin_passkey_signed_in', function ( $passkey, WP_User $user ) {
 }, 10, 2 );
 ```
 
+`Profile` also adds a Passkeys tab to the Help panel on the profile and Edit
+User screens (`Screens\ProfileHelp`).
+
 `Store` is the plugin's table: `find()` by credential ID (unique, on every
 sign-in), `for_user()`, `get()`, `add()`, `touch()`, `rename()`, `remove()` and
 `remove_for_user()`. `Stores\Memory` keeps passkeys in an array, for tests.

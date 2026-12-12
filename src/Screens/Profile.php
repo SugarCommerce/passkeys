@@ -59,6 +59,7 @@ final class Profile {
 		add_action( 'show_user_profile', array( $this, 'render' ) );
 		add_action( 'edit_user_profile', array( $this, 'render' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
+		ProfileHelp::hooks();
 	}
 
 	/**
