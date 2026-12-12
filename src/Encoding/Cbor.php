@@ -24,6 +24,9 @@ use SugarCommerce\Passkeys\Reason;
  * keys are refused, not skipped, because every one is a way to make two
  * readers see different things in the same bytes, and nothing an
  * authenticator sends needs them (CTAP2 requires its canonical form).
+ * That form's shortest lengths and key order are not asked for: a longer
+ * spelling of a value reads as the same value, and a key met twice is
+ * refused however it is spelled, so nothing is left to disagree about.
  *
  * Every length is checked against the bytes left before anything is read,
  * and nesting is capped, so hostile input fails fast instead of eating

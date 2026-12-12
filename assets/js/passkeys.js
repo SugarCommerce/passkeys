@@ -30,6 +30,7 @@
 		exists: 'This device already has a passkey for your account.',
 		browser: 'The browser could not use a passkey. Please try again.',
 		generic: 'Something went wrong. Please try again.',
+		unexpected: 'This site did not answer as expected. Try again, or sign in another way.',
 		blocked: 'Your browser did not show a passkey prompt.',
 		cancelled: 'No passkey was used.',
 	};
@@ -314,10 +315,18 @@
 				body: body === undefined ? undefined : JSON.stringify( body ),
 			} );
 
-			const data = await response.json().catch( () => ( {} ) );
+			// `undefined` is what no JSON can be: the answer was not JSON at all.
+			const data = await response.json().catch( () => undefined );
 
 			if ( ! response.ok ) {
-				throw new PasskeyError( data.code || 'http_' + response.status, data.message || words.generic );
+				throw new PasskeyError( ( data && data.code ) || 'http_' + response.status, ( data && data.message ) || words.generic );
+			}
+
+			// Something else answered in the site's place -- another plugin's
+			// page printed over the answer, a firewall's -- so nothing here
+			// says what happened, and nothing is acted on.
+			if ( data === undefined ) {
+				throw new PasskeyError( 'unexpected', words.unexpected || words.generic );
 			}
 
 			return data;

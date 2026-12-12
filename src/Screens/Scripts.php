@@ -58,6 +58,7 @@ final class Scripts {
 			'confirmed'   => __( 'Confirmed. Now make your change again.', 'sugarcommerce' ),
 			'cancelled'   => __( 'No passkey was used: the prompt was closed or timed out.', 'sugarcommerce' ),
 			'generic'     => __( 'Something went wrong. Please try again.', 'sugarcommerce' ),
+			'unexpected'  => __( 'This site did not answer as expected. Try again, or sign in another way.', 'sugarcommerce' ),
 			'working'     => __( 'Waiting for your passkey…', 'sugarcommerce' ),
 			'signed_in'   => __( 'Signed in. Taking you there…', 'sugarcommerce' ),
 			'adding'      => __( 'Follow the prompt on your device…', 'sugarcommerce' ),

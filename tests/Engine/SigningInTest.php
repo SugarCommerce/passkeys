@@ -162,6 +162,29 @@ final class SigningInTest extends TestCase {
 	}
 
 	/**
+	 * A second step's session is made by whoever asked for the step, a
+	 * moment after the passkey answered: marked as that passkey's all the
+	 * same, once, and only for its account -- so removing the passkey ends it.
+	 *
+	 * @return void
+	 */
+	public function test_a_second_steps_session_is_marked_with_the_passkey(): void {
+		$device = new Authenticator( Algorithm::EdDSA, false, true );
+		$user   = ts_user( 1, true );
+		$added  = $this->add( $user, $device );
+
+		$this->passkeys->mark_next_session( $this->sign_in( $device, array(), $user ) );
+
+		$this->assertSame( array( 'ip' => '::1' ), apply_filters( 'attach_session_information', array( 'ip' => '::1' ), 2 ), 'Not another account\'s.' );
+
+		$session = apply_filters( 'attach_session_information', array( 'ip' => '::1' ), 1 );
+
+		$this->assertSame( $added->id, $session['passkey'] );
+		$this->assertArrayHasKey( 'confirmed', $session, 'The device verified its user.' );
+		$this->assertSame( array(), apply_filters( 'attach_session_information', array(), 1 ), 'The next one only.' );
+	}
+
+	/**
 	 * Another accounts handle is refused.
 	 *
 	 * @return void

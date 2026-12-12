@@ -100,7 +100,7 @@
 		function arrive( result ) {
 			button.disabled    = true;
 			button.textContent = words.signed_in || label;
-			window.location.assign( result.redirect_to );
+			window.location.assign( result.redirect_to || window.location.href );
 		}
 
 		/**
