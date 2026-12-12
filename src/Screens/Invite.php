@@ -65,6 +65,10 @@ final class Invite {
 		$key   = isset( $_GET['token'] ) ? preg_replace( '/[^A-Za-z0-9]/', '', wp_unslash( (string) $_GET['token'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only letters and digits kept.
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
+		// The link is a key to the account: never cached, never sent on as a referrer.
+		nocache_headers();
+		header( 'Referrer-Policy: no-referrer' );
+
 		$user = $this->passkeys->invited( $login, (string) $key );
 
 		Assets::enqueue_script( $this->context . '-passkeys-invite', __FILE__, 'js/invite.js', array( Scripts::client( $this->context ) ) );
