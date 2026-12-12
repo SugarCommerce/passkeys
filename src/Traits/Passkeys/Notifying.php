@@ -22,7 +22,8 @@ use WP_User;
  * with a stolen session can make these changes; the owner hearing of them
  * at once is what lets them undo it.
  *
- * Off with the `notify` setting set to false. Each email can be changed,
+ * Off with the `notify` setting false, or a callable answering false --
+ * asked as each email is about to go, so a filter or constant can decide. Each email can be changed,
  * or stopped by answering an empty array, through `{context}_security_email`.
  *
  * The site's admin email can be told too, in the same shape, when a passkey
@@ -40,10 +41,6 @@ trait Notifying {
 	 * @return void
 	 */
 	private function notify_owners(): void {
-		if ( false === ( $this->settings['notify'] ?? true ) ) {
-			return;
-		}
-
 		$c = $this->context;
 
 		add_action( "{$c}_passkey_registered", fn( $passkey, $user ) => $this->tell( $user, 'added', $passkey ), 20, 2 );
@@ -67,7 +64,7 @@ trait Notifying {
 	 * @return void
 	 */
 	private function tell( mixed $user, string $change, ?Passkey $passkey = null, int $left = 0 ): void {
-		if ( ! $user instanceof WP_User || '' === $user->user_email ) {
+		if ( ! $this->setting_on( 'notify', true ) || ! $user instanceof WP_User || '' === $user->user_email ) {
 			return;
 		}
 
@@ -142,10 +139,9 @@ trait Notifying {
 	 * @return void
 	 */
 	private function tell_admin( mixed $user, string $change, ?Passkey $passkey ): void {
-		$on    = $this->settings['notify_admin'] ?? false;
 		$admin = (string) get_option( 'admin_email' );
 
-		if ( ! ( is_callable( $on ) ? $on() : $on ) || ! $user instanceof WP_User || null === $passkey || '' === $admin || strtolower( $admin ) === strtolower( $user->user_email ) ) {
+		if ( ! $this->setting_on( 'notify_admin', false ) || ! $user instanceof WP_User || null === $passkey || '' === $admin || strtolower( $admin ) === strtolower( $user->user_email ) ) {
 			return;
 		}
 
@@ -194,5 +190,19 @@ trait Notifying {
 		if ( array() !== $email ) {
 			wp_mail( (string) $email['to'], (string) $email['subject'], (string) $email['message'], $email['headers'] ?? '' );
 		}
+	}
+
+	/**
+	 * A yes-or-no setting: a bool, or a callable answering one, asked now.
+	 *
+	 * @param string $key     The setting.
+	 * @param bool   $default When it is not set.
+	 *
+	 * @return bool
+	 */
+	private function setting_on( string $key, bool $default ): bool {
+		$value = $this->settings[ $key ] ?? $default;
+
+		return (bool) ( is_callable( $value ) ? $value() : $value );
 	}
 }
