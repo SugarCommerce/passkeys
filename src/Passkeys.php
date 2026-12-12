@@ -54,6 +54,7 @@ use WP_Error;
  *  - `allow_passwords` bool, or a callable -- every password rule off, for an owner locked out.
  *  - `invite_days` how long a passkey invite works (Inviting), 3 by default.
  *  - `invite_new_users` `required` (default: passkey-only roles), `all` or `none` -- new-user emails sent as invites.
+ *  - `notify_admin` true, or a callable, to email the site admin when anyone adds or removes a passkey (Notifying).
  *  - `notify` false not to email owners when their passkeys, password rule or recovery codes change (Notifying).
  *
  * Hooks, each prefixed with the context:

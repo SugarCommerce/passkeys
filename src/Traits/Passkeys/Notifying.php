@@ -25,6 +25,11 @@ use WP_User;
  * Off with the `notify` setting set to false. Each email can be changed,
  * or stopped by answering an empty array, through `{context}_security_email`.
  *
+ * The site's admin email can be told too, in the same shape, when a passkey
+ * is added or removed on any account: `notify_admin` true, or a callable
+ * answering it (off by default); `{context}_admin_security_email` changes
+ * or stops each.
+ *
  * @since 1.0.0
  */
 trait Notifying {
@@ -43,6 +48,8 @@ trait Notifying {
 
 		add_action( "{$c}_passkey_registered", fn( $passkey, $user ) => $this->tell( $user, 'added', $passkey ), 20, 2 );
 		add_action( "{$c}_passkey_removed", fn( $passkey ) => $this->tell( get_userdata( $passkey->user_id ), 'removed', $passkey ), 20 );
+		add_action( "{$c}_passkey_registered", fn( $passkey, $user ) => $this->tell_admin( $user, 'added', $passkey ), 20, 2 );
+		add_action( "{$c}_passkey_removed", fn( $passkey ) => $this->tell_admin( get_userdata( $passkey->user_id ), 'removed', $passkey ), 20 );
 		add_action( "{$c}_passkeys_only_changed", fn( $user, $on ) => $this->tell( $user, $on ? 'passwords_off' : 'passwords_on' ), 20, 2 );
 		add_action( "{$c}_recovery_codes_made", fn( $user ) => $this->tell( $user, 'codes_made' ), 20 );
 		add_action( "{$c}_recovery_code_used", fn( $user, $left ) => $this->tell( $user, 'code_used', null, (int) $left ), 20, 2 );
@@ -110,6 +117,71 @@ trait Notifying {
 			$this->context . '_security_email',
 			array(
 				'to'      => $user->user_email,
+				/* translators: 1: the site's name, 2: what changed. */
+				'subject' => sprintf( __( '[%1$s] %2$s', 'sugarcommerce' ), $site, $what[0] ),
+				'message' => $message,
+				'headers' => '',
+			),
+			$change,
+			$user
+		);
+
+		if ( array() !== $email ) {
+			wp_mail( (string) $email['to'], (string) $email['subject'], (string) $email['message'], $email['headers'] ?? '' );
+		}
+	}
+
+	/**
+	 * Email the site's admin about a passkey added to or removed from any
+	 * account, where the site asks for it.
+	 *
+	 * @param mixed        $user    The account.
+	 * @param string       $change  `added` or `removed`.
+	 * @param Passkey|null $passkey The passkey.
+	 *
+	 * @return void
+	 */
+	private function tell_admin( mixed $user, string $change, ?Passkey $passkey ): void {
+		$on    = $this->settings['notify_admin'] ?? false;
+		$admin = (string) get_option( 'admin_email' );
+
+		if ( ! ( is_callable( $on ) ? $on() : $on ) || ! $user instanceof WP_User || null === $passkey || '' === $admin || strtolower( $admin ) === strtolower( $user->user_email ) ) {
+			return;
+		}
+
+		$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+		$who  = sprintf( '%1$s (%2$s)', $user->display_name, $user->user_login );
+
+		$what = 'added' === $change
+			/* translators: 1: the person, 2: the passkey's name. */
+			? array( __( 'A passkey was added', 'sugarcommerce' ), sprintf( __( '%1$s added a passkey called "%2$s" to their account.', 'sugarcommerce' ), $who, $passkey->name ) )
+			/* translators: 1: the passkey's name, 2: the person. */
+			: array( __( 'A passkey was removed', 'sugarcommerce' ), sprintf( __( 'The passkey called "%1$s" was removed from the account of %2$s. It can no longer sign in.', 'sugarcommerce' ), $passkey->name, $who ) );
+
+		$message = implode(
+			"\n\n",
+			array(
+				$what[1],
+				/* translators: %s: the date and time. */
+				sprintf( __( 'When: %s', 'sugarcommerce' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ),
+				__( 'Their passkeys:', 'sugarcommerce' ) . ' ' . admin_url( 'user-edit.php?user_id=' . $user->ID . '#passkeys' ),
+			)
+		);
+
+		/**
+		 * Filter an email to the site's admin about a passkey added or
+		 * removed, or answer an empty array not to send it.
+		 *
+		 * @param array{to: string, subject: string, message: string, headers: string|string[]} $email  The email.
+		 * @param string                                                                      $change added or removed.
+		 * @param WP_User                                                                     $user   The account.
+		 *
+		 * @since 1.0.0
+		 */
+		$email = (array) apply_filters(
+			$this->context . '_admin_security_email',
+			array(
+				'to'      => $admin,
 				/* translators: 1: the site's name, 2: what changed. */
 				'subject' => sprintf( __( '[%1$s] %2$s', 'sugarcommerce' ), $site, $what[0] ),
 				'message' => $message,
