@@ -28,6 +28,27 @@ use WP_User;
 trait Resets {
 
 	/**
+	 * No reset email for an account a password no longer opens: it would
+	 * only set a new one.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param bool|WP_Error $allow   Core's answer so far.
+	 * @param int           $user_id The account.
+	 *
+	 * @return bool|WP_Error
+	 */
+	public function allow_password_reset( mixed $allow, mixed $user_id ): mixed {
+		$user = true === $allow ? get_userdata( (int) $user_id ) : false;
+
+		if ( ! $user instanceof WP_User || $this->passwords_allowed( $user ) ) {
+			return $allow;
+		}
+
+		return $this->error( 'required', __( 'This account signs in with a passkey, so it has no password to reset. Use your passkey, or one of your recovery codes in the password box.', 'sugarcommerce' ), 403 );
+	}
+
+	/**
 	 * A lost-password request for an account a password no longer opens:
 	 * tell its owner how to get in, by email, and finish as the form does
 	 * when a link is sent -- so the screen says nothing about the account to

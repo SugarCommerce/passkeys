@@ -243,16 +243,36 @@ trait PasskeysOnly {
 			return $this->error( 'not_ready', __( 'Add a second passkey, or make recovery codes, first: without one, losing this passkey would lock you out.', 'sugarcommerce' ), 409 );
 		}
 
-		if ( $on ) {
-			update_user_meta( $user->ID, $this->only_key(), '1' );
-			$this->passwords_stopped( $user->ID );
-		} else {
-			delete_user_meta( $user->ID, $this->only_key() );
+		if ( ! $on ) {
+			$this->allow_password( $user );
+
+			return $this->account( $user );
 		}
 
-		do_action( $this->context . '_passkeys_only_changed', $user, $on );
+		update_user_meta( $user->ID, $this->only_key(), '1' );
+		$this->passwords_stopped( $user->ID );
+
+		do_action( $this->context . '_passkeys_only_changed', $user, true );
 
 		return $this->account( $user );
+	}
+
+	/**
+	 * Let an account's password work again: its own choice of passkeys
+	 * only, undone. Asks nobody -- for a caller that has already decided,
+	 * the command line say; passkeys_only() is the checked way. A role that
+	 * requires passkeys still does: see passwords_allowed() after.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param WP_User $user The account.
+	 *
+	 * @return void
+	 */
+	public function allow_password( WP_User $user ): void {
+		delete_user_meta( $user->ID, $this->only_key() );
+
+		do_action( $this->context . '_passkeys_only_changed', $user, false );
 	}
 
 	/**
@@ -382,27 +402,6 @@ trait PasskeysOnly {
 		}
 
 		return $this->error( 'required', __( 'This account signs in with a passkey. Choose "Sign in with a passkey", or type one of your recovery codes in the password box.', 'sugarcommerce' ), 403 );
-	}
-
-	/**
-	 * No reset email for an account a password no longer opens: it would
-	 * only set a new one.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param bool|WP_Error $allow   Core's answer so far.
-	 * @param int           $user_id The account.
-	 *
-	 * @return bool|WP_Error
-	 */
-	public function allow_password_reset( mixed $allow, mixed $user_id ): mixed {
-		$user = true === $allow ? get_userdata( (int) $user_id ) : false;
-
-		if ( ! $user instanceof WP_User || $this->passwords_allowed( $user ) ) {
-			return $allow;
-		}
-
-		return $this->error( 'required', __( 'This account signs in with a passkey, so it has no password to reset. Use your passkey, or one of your recovery codes in the password box.', 'sugarcommerce' ), 403 );
 	}
 
 	/**
