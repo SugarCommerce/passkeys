@@ -68,6 +68,14 @@
 	word-wrap: break-word;
 }
 
+/* On a phone core puts each cell after the third on a line of its own,
+   counting a checkbox column this list has not got: the second too. */
+@media screen and (max-width: 782px) {
+	.sc-passkeys-profile__list td.column-primary ~ td {
+		flex: 0 1 100%;
+	}
+}
+
 /* Two Factor's passkey step. */
 :where( .sc-passkeys-two-factor__button ) {
 	width: 100%;
