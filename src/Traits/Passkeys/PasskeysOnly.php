@@ -351,12 +351,17 @@ trait PasskeysOnly {
 		if ( $this->recovery->use( $account->ID, $password ) ) {
 			// The session it makes is a confirmed one: someone who lost every
 			// passkey can still remove them, and make new codes.
-			add_filter(
-				'attach_session_information',
-				static fn( mixed $session, mixed $user_id ): mixed => (int) $user_id === $account->ID ? (array) $session + array( 'confirmed' => time() ) : $session,
-				10,
-				2
-			);
+			$confirm = static function ( mixed $session, mixed $user_id ) use ( $account, &$confirm ): mixed {
+				if ( (int) $user_id !== $account->ID ) {
+					return $session;
+				}
+
+				remove_filter( 'attach_session_information', $confirm );
+
+				return (array) $session + array( 'confirmed' => time() );
+			};
+
+			add_filter( 'attach_session_information', $confirm, 10, 2 );
 
 			// The code stood in for the passkey: no second step after it.
 			add_filter(
