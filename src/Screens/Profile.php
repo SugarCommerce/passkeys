@@ -100,6 +100,7 @@ final class Profile {
 			'user'     => $own ? 0 : $user->ID,
 			'own'      => $own,
 			'passkeys' => array_map( static fn( Passkey $passkey ): array => $passkey->to_array(), $this->passkeys->for_user( $user->ID ) ),
+			'account'  => $this->passkeys->account( $user ),
 			'reauth'   => wp_login_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), true ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Only handed to wp_login_url(), which encodes it.
 			'words'    => Scripts::words(),
 		);
@@ -134,6 +135,9 @@ final class Profile {
 				<tbody></tbody>
 				<tfoot><?php self::columns(); ?></tfoot>
 			</table>
+
+			<?php // Passkeys only and recovery codes, drawn by profile.js from `account`. ?>
+			<div class="sc-passkeys-profile__account"></div>
 		</div>
 		<?php
 	}

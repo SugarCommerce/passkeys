@@ -26,6 +26,7 @@ and authenticators.
 * End the sessions a passkey signed in when it is removed, and ask for a recent sign-in before keys change
 * Name the device or password manager that made a passkey ("Apple Passwords", "YubiKey 5 Series")
 * Use a passkey as a second step after a password, and tell the Two Factor plugin a verified passkey is enough
+* Turn passwords off for an account, by its choice or its role, with single-use recovery codes as the way back
 
 It does not verify attestation: it asks for none, as a site that lets anyone add
 any passkey should. If you need to accept only certified hardware, this is not
@@ -62,6 +63,29 @@ add_action( 'myplugin_passkey_signed_in', function ( $passkey, WP_User $user ) {
 `Store` is the plugin's table: `find()` by credential ID (unique, on every
 sign-in), `for_user()`, `get()`, `add()`, `touch()`, `rename()`, `remove()` and
 `remove_for_user()`. `Stores\Memory` keeps passkeys in an array, for tests.
+
+## Passkeys only
+
+Passwords stay on unless the site says otherwise, with the `passwords` setting:
+
+```php
+$passkeys = new Passkeys( 'myplugin', new MyStore(), [
+	'passwords'       => fn() => [ 'mode' => 'roles', 'roles' => [ 'administrator' ] ], // or 'personal', 'allowed'
+	'allow_passwords' => fn() => defined( 'MYPLUGIN_ALLOW_PASSWORDS' ) && MYPLUGIN_ALLOW_PASSWORDS,
+] );
+```
+
+`personal` lets each account turn its password off from its profile, once it
+has a way back in: two passkeys, or one and recovery codes. `roles` turns it
+off for the roles named. Either way a password stops working only while the
+account has a passkey, so nobody is locked out by a rule.
+
+Off means off everywhere a password gets in -- the login form, anything that
+signs in through `wp_authenticate()` (WooCommerce, EDD, XML-RPC) and the reset
+email -- with application passwords left for software. A recovery code goes
+in the password box; each works once, and `limit` is asked about it as
+`recovery`. `reset_account( $user_id )` starts an account over, for whoever
+helps someone who lost everything.
 
 ## Without the screens
 

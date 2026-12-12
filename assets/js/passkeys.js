@@ -247,6 +247,37 @@
 			remove( id, user = 0 ) {
 				return request( 'DELETE', 'passkeys/' + id + ( user ? '?user=' + user : '' ) );
 			},
+
+			/**
+			 * Whether passwords still work for an account, and its recovery
+			 * codes left.
+			 *
+			 * @param {number} [user] Another account, for an administrator.
+			 * @returns {Promise<object>}
+			 */
+			account( user = 0 ) {
+				return request( 'GET', 'account' + ( user ? '?user=' + user : '' ) );
+			},
+
+			/**
+			 * Passkeys only, on or off.
+			 *
+			 * @param {boolean} on     On or off.
+			 * @param {number}  [user] Another account, for an administrator (off only).
+			 * @returns {Promise<object>} The account.
+			 */
+			passkeysOnly( on, user = 0 ) {
+				return request( 'PATCH', 'account', { passkeys_only: !! on, user } );
+			},
+
+			/**
+			 * New recovery codes for the signed-in account, replacing its old ones.
+			 *
+			 * @returns {Promise<{ codes: string[], account: object }>}
+			 */
+			recoveryCodes() {
+				return request( 'POST', 'account/recovery-codes' );
+			},
 		};
 	}
 

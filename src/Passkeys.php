@@ -12,10 +12,11 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\Passkeys;
 
+use InvalidArgumentException;
 use SugarCommerce\Passkeys\Traits\Passkeys\Managing;
+use SugarCommerce\Passkeys\Traits\Passkeys\PasskeysOnly;
 use SugarCommerce\Passkeys\Traits\Passkeys\Registering;
 use SugarCommerce\Passkeys\Traits\Passkeys\Sessions;
-use InvalidArgumentException;
 use SugarCommerce\Passkeys\Traits\Passkeys\SigningIn;
 use WP_Error;
 
@@ -42,7 +43,10 @@ use WP_Error;
  *
  *  - `site`   a RelyingParty, or a callable returning one; the site's home URL and name by default;
  *  - `recent` how recently, in seconds, someone must have signed in to add or remove a passkey (600; 0 for no check);
- *  - `limit`  `( string $action ): ?WP_Error` -- refuse an attempt (`sign_in`, `options`) before any work is done.
+ *  - `limit`  `( string $action ): ?WP_Error` -- refuse an attempt (`sign_in`, `options`, `recovery` -- a recovery code typed) before any work is done;
+ *  - `passwords` `[ 'mode' => 'allowed'|'personal'|'roles', 'roles' => string[] ]`, or a callable returning it --
+ *    whether passwords may be turned off, and for which roles they must be (PasskeysOnly);
+ *  - `allow_passwords` bool, or a callable -- every password rule off, for an owner locked out.
  *
  * Hooks, each prefixed with the context:
  *
@@ -51,6 +55,10 @@ use WP_Error;
  *  - `_passkey_failed`      ( WP_Error, Failure|null ) -- any refused registration or sign-in
  *  - `_passkey_renamed`     ( Passkey, string $was )
  *  - `_passkey_removed`     ( Passkey )
+ *  - `_passkeys_only_changed` ( WP_User, bool $on )
+ *  - `_recovery_codes_made`   ( WP_User )
+ *  - `_recovery_code_used`    ( WP_User, int $left ) -- signed in with one
+ *  - `_account_reset`         ( int $user_id )
  *
  * @since 1.0.0
  */
@@ -60,6 +68,7 @@ final class Passkeys {
 	use SigningIn;
 	use Managing;
 	use Sessions;
+	use PasskeysOnly;
 
 	/**
 	 * The longest name a passkey may have.
@@ -77,6 +86,11 @@ final class Passkeys {
 	 * User handles.
 	 */
 	private Handles $handles;
+
+	/**
+	 * Recovery codes.
+	 */
+	private RecoveryCodes $recovery;
 
 	/**
 	 * The site, once worked out.
@@ -99,6 +113,7 @@ final class Passkeys {
 	) {
 		$this->challenges = new Challenges( $context );
 		$this->handles    = new Handles( $context );
+		$this->recovery   = new RecoveryCodes( $context );
 	}
 
 	/**
@@ -111,10 +126,11 @@ final class Passkeys {
 	 */
 	public function hooks(): void {
 		add_action( 'deleted_user', array( $this, 'forget_user' ) );
+		$this->guard_passwords();
 	}
 
 	/**
-	 * Forget an account's passkeys and its handle.
+	 * Forget an account's passkeys, handle, recovery codes and choice.
 	 *
 	 * @since 1.0.0
 	 *
@@ -125,6 +141,8 @@ final class Passkeys {
 	public function forget_user( int $user_id ): void {
 		$this->store->remove_for_user( $user_id );
 		delete_user_meta( $user_id, $this->handles->meta_key() );
+		delete_user_meta( $user_id, $this->only_key() );
+		$this->recovery->clear( $user_id );
 	}
 
 	/**

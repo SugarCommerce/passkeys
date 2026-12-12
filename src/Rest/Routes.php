@@ -137,6 +137,21 @@ final class Routes {
 			)
 		);
 		$this->route( 'passkeys/(?P<id>\d+)', WP_REST_Server::DELETABLE, array( $this, 'remove' ), $signed_in, $user_arg );
+
+		$this->route( 'account', WP_REST_Server::READABLE, array( $this, 'account' ), $signed_in, $user_arg );
+		$this->route(
+			'account',
+			'PATCH',
+			array( $this, 'change_account' ),
+			$signed_in,
+			$user_arg + array(
+				'passkeys_only' => array(
+					'type'     => 'boolean',
+					'required' => true,
+				),
+			)
+		);
+		$this->route( 'account/recovery-codes', WP_REST_Server::CREATABLE, array( $this, 'recovery_codes' ), $signed_in );
 	}
 
 	/**
@@ -272,7 +287,7 @@ final class Routes {
 		$user = get_userdata( $this->user( $request ) );
 
 		if ( ! $user instanceof WP_User ) {
-			return new WP_Error( 'rest_user_invalid_id', __( 'Invalid user ID.', 'sugarcommerce' ), array( 'status' => 404 ) );
+			return self::no_user();
 		}
 
 		$passkey = $this->passkeys->remove( $user, (int) $request->get_param( 'id' ) );
@@ -285,6 +300,78 @@ final class Routes {
 					'previous' => $passkey->to_array(),
 				)
 			);
+	}
+
+	/**
+	 * GET account: whether passwords still work for it, and its recovery
+	 * codes left.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param WP_REST_Request $request The request.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function account( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$user = get_userdata( $this->user( $request ) );
+
+		return $user instanceof WP_User ? new WP_REST_Response( $this->passkeys->account( $user ) ) : self::no_user();
+	}
+
+	/**
+	 * PATCH account: passkeys only, on or off.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param WP_REST_Request $request The request.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function change_account( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$user = get_userdata( $this->user( $request ) );
+
+		if ( ! $user instanceof WP_User ) {
+			return self::no_user();
+		}
+
+		$account = $this->passkeys->passkeys_only( $user, (bool) $request->get_param( 'passkeys_only' ) );
+
+		return is_wp_error( $account ) ? $account : new WP_REST_Response( $account );
+	}
+
+	/**
+	 * POST account/recovery-codes: new ones for the caller, shown once.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function recovery_codes(): WP_REST_Response|WP_Error {
+		$user  = wp_get_current_user();
+		$codes = $this->passkeys->recovery_codes( $user );
+
+		if ( is_wp_error( $codes ) ) {
+			return $codes;
+		}
+
+		$response = new WP_REST_Response(
+			array(
+				'codes'   => $codes,
+				'account' => $this->passkeys->account( $user ),
+			)
+		);
+		$response->header( 'Cache-Control', 'no-store' );
+
+		return $response;
+	}
+
+	/**
+	 * The refusal for an account that is not there.
+	 *
+	 * @return WP_Error
+	 */
+	private static function no_user(): WP_Error {
+		return new WP_Error( 'rest_user_invalid_id', __( 'Invalid user ID.', 'sugarcommerce' ), array( 'status' => 404 ) );
 	}
 
 	/**

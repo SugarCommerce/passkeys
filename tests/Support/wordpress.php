@@ -197,19 +197,33 @@ function delete_transient( $name ) {
 }
 
 function get_user_meta( $id, $key, $single = false ) {
-	return $GLOBALS['ts_meta'][ $id ][ $key ] ?? '';
-}
+	$values = $GLOBALS['ts_meta'][ $id ][ $key ] ?? array();
 
+	return $single ? ( $values[0] ?? '' ) : $values;
+}
+function add_user_meta( $id, $key, $value ) {
+	$GLOBALS['ts_meta'][ $id ][ $key ][] = $value;
+
+	return true;
+}
 function update_user_meta( $id, $key, $value ) {
-	$GLOBALS['ts_meta'][ $id ][ $key ] = $value;
+	$GLOBALS['ts_meta'][ $id ][ $key ] = array( $value );
 
 	return true;
 }
+function delete_user_meta( $id, $key, $value = '' ) {
+	$values = $GLOBALS['ts_meta'][ $id ][ $key ] ?? array();
+	$kept   = '' === $value ? array() : array_values( array_filter( $values, fn( $v ) => $v !== $value ) );
 
-function delete_user_meta( $id, $key ) {
-	unset( $GLOBALS['ts_meta'][ $id ][ $key ] );
+	$GLOBALS['ts_meta'][ $id ][ $key ] = $kept;
 
-	return true;
+	return count( $kept ) < count( $values );
+}
+function wp_hash_password( $password ) {
+	return password_hash( $password, PASSWORD_BCRYPT, array( 'cost' => 4 ) );
+}
+function wp_check_password( $password, $hash, $user_id = '' ) {
+	return password_verify( $password, $hash );
 }
 
 function get_userdata( $id ) {
