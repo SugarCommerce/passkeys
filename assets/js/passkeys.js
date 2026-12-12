@@ -13,6 +13,8 @@
  *
  * Errors are thrown as PasskeyError with a `code`: the server's error code,
  * or `cancelled` when the person dismissed the prompt, or `unsupported`.
+ * signIn() also sets `picked` when a passkey was chosen and the site
+ * refused it.
  *
  * @module passkeys
  */
@@ -264,6 +266,10 @@
 							credentialId: credential.id,
 						} ).catch( () => {} );
 					}
+
+					// A passkey was picked and the site turned it down: the
+					// person acted, so a quiet autofill wait may start again.
+					error.picked = true;
 
 					throw error;
 				}

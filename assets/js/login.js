@@ -115,8 +115,12 @@
 		}
 
 		/**
-		 * Wait quietly for a passkey picked from autofill. Started again
-		 * after each attempt, as each challenge is good for one try.
+		 * Wait quietly for a passkey picked from autofill. Started again only
+		 * after the person picked one and the site turned it down -- a new
+		 * challenge for their next try. Anything else (the browser declining,
+		 * the network, too many tries) ends the wait without a word: nobody
+		 * did anything, and asking again at once would only loop. The button
+		 * still works.
 		 */
 		async function listen() {
 			const username = form && config.username && form.querySelector( config.username );
@@ -134,7 +138,7 @@
 			try {
 				arrive( await client.signIn( Object.assign( formOptions(), { autofill: true, signal: quiet.signal } ) ) );
 			} catch ( failure ) {
-				if ( failure.code !== 'cancelled' ) {
+				if ( failure.picked ) {
 					failed( failure );
 					listen();
 				}
