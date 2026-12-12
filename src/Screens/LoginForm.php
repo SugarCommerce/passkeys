@@ -109,6 +109,7 @@ final class LoginForm {
 					),
 				)
 			);
+			$form = self::themed_submit( (string) $form );
 		} elseif ( $show ) {
 			$form = $this->login->button_html(
 				array(
@@ -130,5 +131,32 @@ final class LoginForm {
 				'redirect' => $redirect,
 			)
 		);
+	}
+
+	/**
+	 * The theme's button look on the form's Log In, as core's Login/out
+	 * block gives it: on a block theme, the submit gets the button classes.
+	 *
+	 * @param string $form wp_login_form()'s markup.
+	 *
+	 * @return string
+	 */
+	private static function themed_submit( string $form ): string {
+		if ( ! wp_is_block_theme() ) {
+			return $form;
+		}
+
+		$tags = new \WP_HTML_Tag_Processor( $form );
+
+		while ( $tags->next_tag( 'input' ) ) {
+			if ( 'submit' === $tags->get_attribute( 'type' ) && 'wp-submit' === $tags->get_attribute( 'name' ) ) {
+				$tags->add_class( 'wp-block-button__link' );
+				$tags->add_class( wp_theme_get_element_class_name( 'button' ) );
+
+				return $tags->get_updated_html();
+			}
+		}
+
+		return $form;
 	}
 }
