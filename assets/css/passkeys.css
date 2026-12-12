@@ -54,7 +54,8 @@
 	max-width: 25em;
 }
 
-:where( .sc-passkeys-profile__field label ) {
+/* Core's own label rule wins over :where(); this is the admin, not a theme. */
+.sc-passkeys-profile__field label {
 	font-weight: 600;
 }
 

@@ -27,6 +27,7 @@
 	const nameBox  = root.querySelector( '#sc-passkey-name' );
 	const addBtn   = root.querySelector( '.sc-passkeys-profile__add-button' );
 	const dates    = new Intl.DateTimeFormat( document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' } );
+	const headings = Array.from( root.querySelectorAll( '.sc-passkeys-profile__list thead th' ), ( th ) => th.textContent.trim() );
 	let passkeys   = config.passkeys || [];
 
 	/**
@@ -92,6 +93,21 @@
 	}
 
 	/**
+	 * A cell, named for its column so a narrow screen can label it.
+	 *
+	 * @param {number}             column   Its place in the headings.
+	 * @param {object}             props    Properties to set.
+	 * @param {Array<Node|string>} [children] Its contents.
+	 * @returns {HTMLTableCellElement}
+	 */
+	function cell( column, props, children = [] ) {
+		const node = el( 'td', props, children );
+		node.dataset.colname = headings[ column ] || '';
+
+		return node;
+	}
+
+	/**
 	 * One row, or the editor for its name.
 	 *
 	 * @param {object}  passkey The passkey.
@@ -141,12 +157,18 @@
 			actions = [ rename, ' ', remove ];
 		}
 
+		// On a narrow screen core shows the first column only, with a button
+		// to open the rest (common.js), each labelled from its heading.
+		const toggle = el( 'button', { type: 'button', className: 'toggle-row' }, [
+			el( 'span', { className: 'screen-reader-text', textContent: words.details } ),
+		] );
+
 		return el( 'tr', {}, [
-			el( 'td', { className: 'column-primary' }, name ),
-			el( 'td', { textContent: kind } ),
-			el( 'td', { textContent: when( passkey.created_at ) } ),
-			el( 'td', { textContent: when( passkey.last_used_at ) } ),
-			el( 'td', { className: 'sc-passkeys-profile__actions' }, actions ),
+			el( 'td', { className: 'column-primary' }, [ ...name, toggle ] ),
+			cell( 1, { textContent: kind } ),
+			cell( 2, { textContent: when( passkey.created_at ) } ),
+			cell( 3, { textContent: when( passkey.last_used_at ) } ),
+			cell( 4, { className: 'sc-passkeys-profile__actions' }, actions ),
 		] );
 	}
 
