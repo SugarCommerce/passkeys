@@ -102,8 +102,8 @@ the account has it, as a sign-in cookie from one site opens the others.
 (kept as a hash, `invite_days` long) to `Screens\Invite`, where one button
 makes the account's first passkey and signs them in -- no password, ever.
 Core's new-user email becomes an invite for passkey-only roles
-(`invite_new_users`), and the Users list offers "Send passkey invite" to
-anyone without a passkey.
+(`invite_new_users`), and the Users list's Bulk actions has "Send passkey
+invite", for anyone picked who has no passkey yet.
 
 `Integrations\Shops\Shops` puts the button on WooCommerce's and Easy Digital
 Downloads' login forms, and the Passkeys section under their account

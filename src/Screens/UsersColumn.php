@@ -62,82 +62,91 @@ final class UsersColumn {
 		add_filter( 'manage_users_columns', array( $this, 'column' ) );
 		add_filter( 'manage_users_custom_column', array( $this, 'cell' ), 10, 3 );
 		add_action( 'pre_user_query', array( $this, 'forget' ) );
-		add_filter( 'user_row_actions', array( $this, 'invite_link' ), 10, 2 );
-		add_action( 'admin_post_' . $this->key . '_invite', array( $this, 'invite' ) );
+		add_filter( 'bulk_actions-users', array( $this, 'bulk_action' ) );
+		add_filter( 'handle_bulk_actions-users', array( $this, 'bulk_invite' ), 10, 3 );
 		add_action( 'admin_notices', array( $this, 'invited' ) );
 	}
 
 	/**
-	 * "Send passkey invite" under an account with no passkey yet.
+	 * "Send passkey invite" in the list's Bulk actions.
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param array<string, string> $actions The row's links.
-	 * @param WP_User               $user    The account.
+	 * @param array<string, string> $actions The bulk actions.
 	 *
 	 * @return array<string, string>
 	 */
-	public function invite_link( mixed $actions, mixed $user ): array {
+	public function bulk_action( mixed $actions ): array {
 		$actions = (array) $actions;
 
-		if ( ! $user instanceof WP_User || ! current_user_can( 'edit_user', $user->ID ) || ( $this->counts()[ $user->ID ] ?? 0 ) > 0 || '' === $user->user_email ) {
-			return $actions;
+		if ( current_user_can( 'edit_users' ) ) {
+			$actions[ $this->key . '_invite' ] = __( 'Send passkey invite', 'sugarcommerce' );
 		}
-
-		$args = array(
-			'action' => $this->key . '_invite',
-			'user'   => $user->ID,
-		);
-		$url  = wp_nonce_url( add_query_arg( $args, admin_url( 'admin-post.php' ) ), $this->key . '_invite_' . $user->ID );
-
-		$actions[ $this->key . '_invite' ] = '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Send passkey invite', 'sugarcommerce' ) . '</a>';
 
 		return $actions;
 	}
 
 	/**
-	 * Send an invite, then back to the list.
+	 * Send an invite to each account picked that may have one: one this
+	 * person may edit, with an email address and no passkey yet. Core has
+	 * checked the list's nonce before asking.
 	 *
 	 * @since 1.0.0
 	 *
-	 * @return void
+	 * @param string    $redirect Where the list goes back to.
+	 * @param string    $action   The bulk action.
+	 * @param int[]     $user_ids The accounts picked.
+	 *
+	 * @return string
 	 */
-	public function invite(): void {
-		$user_id = absint( $_GET['user'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- checked next.
+	public function bulk_invite( mixed $redirect, mixed $action, mixed $user_ids ): string {
+		$redirect = (string) $redirect;
 
-		check_admin_referer( $this->key . '_invite_' . $user_id );
-
-		$user = get_userdata( $user_id );
-
-		if ( ! $user instanceof WP_User || ! current_user_can( 'edit_user', $user_id ) ) {
-			wp_die( esc_html__( 'You cannot invite this account.', 'sugarcommerce' ), 403 );
+		if ( $this->key . '_invite' !== $action ) {
+			return $redirect;
 		}
 
-		$sent = $this->passkeys->send_invite( $user );
+		$ids    = array_values( array_filter( array_map( 'absint', (array) $user_ids ) ) );
+		$counts = $this->passkeys->counts( $ids );
+		$tally  = array(
+			'sent'    => 0,
+			'skipped' => 0,
+			'failed'  => 0,
+		);
 
-		wp_safe_redirect( add_query_arg( $this->key . '_invited', $sent ? $user_id : 'failed', admin_url( 'users.php' ) ) );
-		exit;
+		foreach ( $ids as $id ) {
+			$user = get_userdata( $id );
+
+			if ( ! $user instanceof WP_User || ! current_user_can( 'edit_user', $id ) || '' === $user->user_email || ( $counts[ $id ] ?? 0 ) > 0 ) {
+				++$tally['skipped'];
+				continue;
+			}
+
+			++$tally[ $this->passkeys->send_invite( $user ) ? 'sent' : 'failed' ];
+		}
+
+		return add_query_arg( array( $this->key . '_invites' => implode( '-', $tally ) ), remove_query_arg( $this->key . '_invites', $redirect ) );
 	}
 
 	/**
-	 * Say whether the invite went.
+	 * Say how the invites went.
 	 *
 	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
 	public function invited(): void {
-		$sent = isset( $_GET[ $this->key . '_invited' ] ) ? sanitize_key( wp_unslash( (string) $_GET[ $this->key . '_invited' ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only says what happened.
-		$user = 'failed' !== $sent ? get_userdata( (int) $sent ) : false;
+		$raw = isset( $_GET[ $this->key . '_invites' ] ) ? sanitize_text_field( wp_unslash( (string) $_GET[ $this->key . '_invites' ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only says what happened.
 
-		if ( '' === $sent || 'users' !== ( get_current_screen()->id ?? '' ) ) {
+		if ( 1 !== preg_match( '/^(\d+)-(\d+)-(\d+)$/', $raw, $n ) || 'users' !== ( get_current_screen()->id ?? '' ) ) {
 			return;
 		}
 
-		if ( $user instanceof WP_User ) {
-			/* translators: %s: the person's email address. */
-			$text = sprintf( __( 'Passkey invite sent to %s. The link works once, for a few days.', 'sugarcommerce' ), $user->user_email );
+		list( , $sent, $skipped, $failed ) = array_map( 'intval', $n );
 
+		if ( $sent > 0 ) {
+			/* translators: %d: how many people were sent an invite. */
+			$text = sprintf( _n( 'Passkey invite sent to %d person. Each link works once, for a few days.', 'Passkey invites sent to %d people. Each link works once, for a few days.', $sent, 'sugarcommerce' ), $sent );
 			wp_admin_notice(
 				esc_html( $text ),
 				array(
@@ -145,8 +154,22 @@ final class UsersColumn {
 					'dismissible' => true,
 				)
 			);
-		} else {
-			wp_admin_notice( esc_html__( 'The invite could not be sent. Check that this site can send email.', 'sugarcommerce' ), array( 'type' => 'error' ) );
+		}
+
+		if ( $skipped > 0 ) {
+			/* translators: %d: how many accounts were left out. */
+			$text = sprintf( _n( '%d account was left out: it already has a passkey or has no email address.', '%d accounts were left out: they already have a passkey or have no email address.', $skipped, 'sugarcommerce' ), $skipped );
+			wp_admin_notice(
+				esc_html( $text ),
+				array(
+					'type'        => 'info',
+					'dismissible' => true,
+				)
+			);
+		}
+
+		if ( $failed > 0 ) {
+			wp_admin_notice( esc_html__( 'Some invites could not be sent. Check that this site can send email.', 'sugarcommerce' ), array( 'type' => 'error' ) );
 		}
 	}
 

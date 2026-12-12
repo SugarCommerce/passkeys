@@ -161,11 +161,11 @@
 			rename.setAttribute( 'aria-label', words.rename + ' "' + passkey.name + '"' );
 			rename.addEventListener( 'click', () => draw( passkey.id ) );
 
-			const remove = el( 'button', { type: 'button', className: 'button delete', textContent: words.remove } );
-			remove.setAttribute( 'aria-label', words.remove + ' "' + passkey.name + '"' );
+			const remove = el( 'button', { type: 'button', className: 'button delete', textContent: words.revoke } );
+			remove.setAttribute( 'aria-label', words.revoke + ' "' + passkey.name + '"' );
 			remove.addEventListener( 'click', () => {
-				if ( window.confirm( words.confirm ) ) {
-					run( () => client.remove( passkey.id, config.user ), words.removed );
+				if ( window.confirm( words.revoke_ask ) ) {
+					run( () => client.remove( passkey.id, config.user ), words.revoked );
 				}
 			} );
 
