@@ -132,6 +132,22 @@ final class Login {
 	 * @return void
 	 */
 	public function button( array $form = array() ): void {
+		echo $this->button_html( $form ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- login/button.php, escaped there.
+	}
+
+	/**
+	 * The passkey button's markup (login/button.php), its script and style
+	 * queued. `$form` as button(), and `shown` true to draw it without
+	 * waiting for the script (the editor's preview); `divider` false for no
+	 * "or" line.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array<string, mixed> $form The form's fields.
+	 *
+	 * @return string
+	 */
+	public function button_html( array $form = array() ): string {
 		$this->enqueue();
 
 		$form   = $form + array(
@@ -141,6 +157,8 @@ final class Login {
 			'fallback' => '',
 			'class'    => 'button button-large',
 			'at_end'   => false,
+			'divider'  => true,
+			'shown'    => false,
 		);
 		$config = array(
 			'root'     => esc_url_raw( rest_url( $this->namespace . '/' ) ),
@@ -148,20 +166,18 @@ final class Login {
 			'username' => $form['username'],
 			'remember' => $form['remember'],
 			'redirect' => $form['redirect'],
-			'fallback' => esc_url_raw( $form['fallback'] ),
+			'fallback' => esc_url_raw( (string) $form['fallback'] ),
 			'atEnd'    => (bool) $form['at_end'],
 		);
 
-		printf(
-			'<div class="sc-passkeys-login" data-passkeys-login="%1$s" hidden>
-				<div class="sc-passkeys-login__or"><span>%2$s</span></div>
-				<button type="button" class="%4$s sc-passkeys-login__button">%3$s</button>
-				<div class="sc-passkeys-login__error notice notice-error" role="alert" hidden><p></p></div>
-			</div>',
-			esc_attr( (string) wp_json_encode( $config ) ),
-			esc_html__( 'or', 'sugarcommerce' ),
-			esc_html__( 'Sign in with a passkey', 'sugarcommerce' ),
-			esc_attr( $form['class'] )
+		return Templates::loader( $this->context )->html(
+			'login/button',
+			array(
+				'config'  => $config,
+				'class'   => (string) $form['class'],
+				'divider' => (bool) $form['divider'],
+				'shown'   => (bool) $form['shown'],
+			)
 		);
 	}
 }

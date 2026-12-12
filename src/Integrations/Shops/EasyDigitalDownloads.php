@@ -15,9 +15,10 @@ namespace SugarCommerce\Passkeys\Integrations\Shops;
 /**
  * The button on the [edd_login] form and the Login block
  * (`edd_login_fields_after`), and the Passkeys section below the profile
- * editor (`edd_profile_editor_after`). Not on the checkout's login form:
- * EDD can load that after the page, when the button's script has already
- * looked for it.
+ * editor (`edd_profile_editor_after`), and on the checkout's login form
+ * (`edd_checkout_login_fields_after`). EDD can load that form after the
+ * page, so on the checkout the button's script is loaded up front and
+ * picks the button up when it arrives.
  *
  * @since 1.0.0
  */
@@ -33,6 +34,22 @@ final class EasyDigitalDownloads extends Shop {
 	public function hooks(): void {
 		add_action( 'edd_login_fields_after', array( $this, 'login_button' ) );
 		add_action( 'edd_profile_editor_after', array( $this, 'account' ) );
+		add_action( 'edd_checkout_login_fields_after', array( $this, 'login_button' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'checkout_scripts' ) );
+	}
+
+	/**
+	 * The button's script and style on the checkout, ready for a login form
+	 * EDD loads later.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function checkout_scripts(): void {
+		if ( function_exists( 'edd_is_checkout' ) && edd_is_checkout() && $this->login->wanted() ) {
+			$this->login->enqueue();
+		}
 	}
 
 	/**

@@ -1,12 +1,16 @@
 /**
- * The login form's passkey button and autofill.
+ * The passkey button and autofill, on every login form that has one.
  *
- * Reads its settings from `[data-passkeys-login]` (Screens\Login), on
- * wp-login.php or a shop's form: which fields to read are in it. Shown
- * only where the browser can use passkeys. Where it can also offer them in
- * autofill, the username box is marked `webauthn` and a quiet request waits
- * for the person to pick one; the button asks outright, cancelling the
- * quiet one first, since a browser allows one request at a time.
+ * Each `[data-passkeys-login]` box (login/button.php) carries its own
+ * settings: which of its form's fields to read, and where to land. Boxes on
+ * the page are set up at once; boxes a page adds later -- EDD's checkout
+ * loads its login form after the page -- as they arrive. Shown only where
+ * the browser can use passkeys.
+ *
+ * Where the browser can also offer passkeys in autofill, the first form's
+ * username box is marked `webauthn` and a quiet request waits for the
+ * person to pick one. A button asks outright, cancelling the quiet request
+ * first: a browser allows one request at a time.
  *
  * @module login
  */
@@ -14,123 +18,180 @@
 	'use strict';
 
 	const api = window.SugarCommercePasskeys;
-	const box = document.querySelector( '[data-passkeys-login]' );
 
-	if ( ! api || ! box || ! api.supported() ) {
+	if ( ! api || ! api.supported() ) {
 		return;
 	}
 
-	const config  = JSON.parse( box.dataset.passkeysLogin );
-	const words   = config.words || {};
-	const client  = api.client( config );
-	const form    = box.closest( 'form' );
-	const button  = box.querySelector( '.sc-passkeys-login__button' );
-	const error   = box.querySelector( '.sc-passkeys-login__error' );
-	const label   = button.textContent;
-	let quiet     = null;
-
-	// wp-login.php's login_form fires above "Remember me" and the submit
-	// button: the passkey belongs after them, as the other way in. A shop's
-	// form prints it where it goes.
-	if ( form && config.atEnd ) {
-		form.append( box );
-	}
-
-	box.hidden = false;
-
 	/**
-	 * The form's own redirect and "Remember me", so a passkey lands where the password would.
+	 * The quiet autofill request waiting, if any: one for the whole page.
 	 *
-	 * @returns {{ remember: boolean, redirectTo: string }}
+	 * @type {AbortController|null}
 	 */
-	function formOptions() {
-		const remember = form && config.remember && form.querySelector( config.remember );
-		const redirect = form && config.redirect && form.querySelector( config.redirect );
-
-		return {
-			remember: !! ( remember && remember.checked ),
-			redirectTo: ( redirect && redirect.value ) || config.fallback || '',
-		};
-	}
+	let quiet = null;
 
 	/**
-	 * Show a refusal, or clear it.
+	 * The box whose form autofill listens on, once one has started it.
 	 *
-	 * @param {string} message The sentence; '' to hide.
+	 * @type {HTMLElement|null}
 	 */
-	function say( message ) {
-		error.hidden = ! message;
-		error.querySelector( 'p' ).textContent = message;
-	}
+	let listening = null;
 
 	/**
-	 * Go where the server says, now that there is a session.
+	 * Set up one box: its button, its error line and, for the first with a
+	 * username field, autofill.
 	 *
-	 * @param {{ redirect_to: string }} result The sign-in.
+	 * @param {HTMLElement} box The `[data-passkeys-login]` element.
 	 */
-	function arrive( result ) {
-		button.disabled    = true;
-		button.textContent = words.signed_in || label;
-		window.location.assign( result.redirect_to );
-	}
-
-	/**
-	 * A failure: nothing for a dismissed prompt, the sentence otherwise.
-	 *
-	 * @param {Error & { code?: string }} failure What was thrown.
-	 */
-	function failed( failure ) {
-		if ( failure.code !== 'cancelled' ) {
-			say( failure.message || words.generic );
-		}
-	}
-
-	/**
-	 * Wait quietly for a passkey picked from autofill. Started again after
-	 * each attempt, as each challenge is good for one try.
-	 */
-	async function listen() {
-		if ( ! ( await api.autofillAvailable() ) ) {
+	function mount( box ) {
+		if ( box.dataset.passkeysMounted ) {
 			return;
 		}
 
-		const username = form && config.username && form.querySelector( config.username );
+		box.dataset.passkeysMounted = '1';
 
-		if ( username && ! /\bwebauthn\b/.test( username.autocomplete ) ) {
-			username.autocomplete = ( username.autocomplete || 'username' ) + ' webauthn';
+		const config = JSON.parse( box.dataset.passkeysLogin );
+		const words  = config.words || {};
+		const client = api.client( config );
+		const form   = box.closest( 'form' );
+		const button = box.querySelector( '.sc-passkeys-login__button' );
+		const error  = box.querySelector( '.sc-passkeys-login__error' );
+		const label  = button.textContent;
+
+		// wp-login.php's login_form fires above "Remember me" and the submit
+		// button: the passkey belongs after them, as the other way in. Other
+		// forms print it where it goes.
+		if ( form && config.atEnd ) {
+			form.append( box );
 		}
 
-		quiet = new AbortController();
+		box.hidden = false;
 
-		try {
-			arrive( await client.signIn( Object.assign( formOptions(), { autofill: true, signal: quiet.signal } ) ) );
-		} catch ( failure ) {
+		/**
+		 * The form's own redirect and "Remember me", so a passkey lands where the password would.
+		 *
+		 * @returns {{ remember: boolean, redirectTo: string }}
+		 */
+		function formOptions() {
+			const remember = form && config.remember && form.querySelector( config.remember );
+			const redirect = form && config.redirect && form.querySelector( config.redirect );
+
+			return {
+				remember: !! ( remember && remember.checked ),
+				redirectTo: ( redirect && redirect.value ) || config.fallback || '',
+			};
+		}
+
+		/**
+		 * Show a refusal, or clear it.
+		 *
+		 * @param {string} message The sentence; '' to hide.
+		 */
+		function say( message ) {
+			error.hidden = ! message;
+			error.querySelector( 'p' ).textContent = message;
+		}
+
+		/**
+		 * Go where the server says, now that there is a session.
+		 *
+		 * @param {{ redirect_to: string }} result The sign-in.
+		 */
+		function arrive( result ) {
+			button.disabled    = true;
+			button.textContent = words.signed_in || label;
+			window.location.assign( result.redirect_to );
+		}
+
+		/**
+		 * A failure: nothing for a dismissed prompt, the sentence otherwise.
+		 *
+		 * @param {Error & { code?: string }} failure What was thrown.
+		 */
+		function failed( failure ) {
 			if ( failure.code !== 'cancelled' ) {
-				failed( failure );
-				listen();
+				say( failure.message || words.generic );
 			}
+		}
+
+		/**
+		 * Wait quietly for a passkey picked from autofill. Started again
+		 * after each attempt, as each challenge is good for one try.
+		 */
+		async function listen() {
+			const username = form && config.username && form.querySelector( config.username );
+
+			if ( ! username || ! ( await api.autofillAvailable() ) ) {
+				return;
+			}
+
+			if ( ! /\bwebauthn\b/.test( username.autocomplete ) ) {
+				username.autocomplete = ( username.autocomplete || 'username' ) + ' webauthn';
+			}
+
+			quiet = new AbortController();
+
+			try {
+				arrive( await client.signIn( Object.assign( formOptions(), { autofill: true, signal: quiet.signal } ) ) );
+			} catch ( failure ) {
+				if ( failure.code !== 'cancelled' ) {
+					failed( failure );
+					listen();
+				}
+			}
+		}
+
+		button.addEventListener( 'click', async () => {
+			if ( quiet ) {
+				quiet.abort();
+				quiet = null;
+			}
+
+			say( '' );
+			button.disabled    = true;
+			button.textContent = words.working || label;
+
+			try {
+				arrive( await client.signIn( formOptions() ) );
+			} catch ( failure ) {
+				button.disabled    = false;
+				button.textContent = label;
+				failed( failure );
+
+				if ( listening === box ) {
+					listen();
+				}
+			}
+		} );
+
+		if ( ! listening && form && config.username && form.querySelector( config.username ) ) {
+			listening = box;
+			listen();
 		}
 	}
 
-	button.addEventListener( 'click', async () => {
-		if ( quiet ) {
-			quiet.abort();
-			quiet = null;
+	/**
+	 * Set up every box inside an element, the element included.
+	 *
+	 * @param {ParentNode} root Where to look.
+	 */
+	function mountAll( root ) {
+		if ( root instanceof HTMLElement && root.matches( '[data-passkeys-login]' ) ) {
+			mount( root );
 		}
 
-		say( '' );
-		button.disabled    = true;
-		button.textContent = words.working || label;
+		root.querySelectorAll( '[data-passkeys-login]' ).forEach( mount );
+	}
 
-		try {
-			arrive( await client.signIn( formOptions() ) );
-		} catch ( failure ) {
-			button.disabled    = false;
-			button.textContent = label;
-			failed( failure );
-			listen();
-		}
-	} );
+	mountAll( document );
 
-	listen();
+	new MutationObserver( ( changes ) => {
+		changes.forEach( ( change ) => {
+			change.addedNodes.forEach( ( node ) => {
+				if ( node instanceof HTMLElement ) {
+					mountAll( node );
+				}
+			} );
+		} );
+	} ).observe( document.body, { childList: true, subtree: true } );
 }() );

@@ -156,3 +156,17 @@
 :where( .sc-passkeys-two-factor__status.is-error ) {
 	color: #d63638;
 }
+
+/* The Passkey Login block and shortcode: structure only, the theme's look. */
+:where( .sc-passkeys-form__field ) label {
+	display: block;
+}
+
+:where( .sc-passkeys-form__field ) input {
+	box-sizing: border-box;
+	width: 100%;
+}
+
+:where( .sc-passkeys-form .sc-passkeys-login__button ) {
+	width: 100%;
+}

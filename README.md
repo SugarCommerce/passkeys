@@ -118,6 +118,38 @@ The profile also keeps the owner's password manager in step, with the
 WebAuthn signals: the name it shows (after an email or display name
 change), and which passkeys the site still accepts.
 
+## A login form on the front end
+
+`Screens\LoginForm` draws a username and password form posting to
+wp-login.php with the passkey button under it, or the button alone, and
+for someone signed in who they are and a way out. A plugin wires it to a
+block, a shortcode and template functions:
+
+```php
+$form = new LoginForm( $passkeys, $login, 'myplugin' );
+
+echo $form->html( [ 'password' => false, 'redirect' => home_url( '/account/' ) ] );
+```
+
+The button script picks up every button on the page, including ones added
+later (a login form loaded over AJAX, as EDD's checkout does).
+
+## Templates
+
+The markup is in `templates/` (sugarcommerce/templates): `login/button.php`,
+`login/form.php`, `login/signed-in.php` and `nudge/notice.php`. A theme
+overrides one by copying it to `{theme}/{context-with-dashes}/`, such as
+`yourtheme/myplugin/login/form.php`; `MYPLUGIN_TEMPLATE_DEBUG_MODE` ignores
+every copy.
+
+## Suggesting a passkey
+
+`Screens\Nudge` asks people with no passkey to add one: on the Dashboard,
+or on every admin screen when their role signs in with passkeys only.
+"Not now" puts it off for 30 days (a day when it is required;
+`{context}_nudge_snooze_days`). The `nudge` setting, false or a callable
+given the account, turns it off.
+
 ## Without the screens
 
 The verifier works on its own, for a flow of your own:

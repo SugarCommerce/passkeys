@@ -15,6 +15,7 @@ namespace SugarCommerce\Passkeys\Integrations\Shops;
 
 use SugarCommerce\Passkeys\Screens\Login;
 use SugarCommerce\Passkeys\Screens\Profile;
+use SugarCommerce\Passkeys\Screens\Templates;
 
 /**
  * A shop's integration says which of its hooks to use and which fields its
@@ -65,7 +66,7 @@ abstract class Shop {
 	 */
 	public function login_button(): void {
 		if ( $this->login->wanted() ) {
-			$this->login->button( $this->fields() + array( 'fallback' => self::here() ) );
+			$this->login->button( $this->fields() + array( 'fallback' => self::fallback() ) );
 		}
 	}
 
@@ -83,13 +84,19 @@ abstract class Shop {
 	}
 
 	/**
-	 * This page: where a customer signing in from it lands again, signed in.
+	 * Where a customer lands, signed in, when the form names nowhere: this
+	 * page, or -- for a form the shop loads later through admin-ajax.php,
+	 * as EDD's checkout login is -- the page that asked for it.
 	 *
 	 * @return string
 	 */
-	private static function here(): string {
-		$path = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- esc_url_raw() is the sanitising; the sign-in route validates it again.
+	private static function fallback(): string {
+		if ( wp_doing_ajax() ) {
+			$referer = wp_get_referer();
 
-		return set_url_scheme( 'http://' . wp_parse_url( home_url(), PHP_URL_HOST ) . $path );
+			return false !== $referer ? $referer : home_url( '/' );
+		}
+
+		return Templates::current_url();
 	}
 }

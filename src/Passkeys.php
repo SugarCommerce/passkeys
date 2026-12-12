@@ -17,6 +17,7 @@ use SugarCommerce\Passkeys\Traits\Passkeys\Confirming;
 use SugarCommerce\Passkeys\Traits\Passkeys\Inviting;
 use SugarCommerce\Passkeys\Traits\Passkeys\Managing;
 use SugarCommerce\Passkeys\Traits\Passkeys\Notifying;
+use SugarCommerce\Passkeys\Traits\Passkeys\Nudging;
 use SugarCommerce\Passkeys\Traits\Passkeys\PasskeysOnly;
 use SugarCommerce\Passkeys\Traits\Passkeys\PasswordRule;
 use SugarCommerce\Passkeys\Traits\Passkeys\Registering;
@@ -55,6 +56,7 @@ use WP_Error;
  *  - `invite_days` how long a passkey invite works (Inviting), 3 by default.
  *  - `invite_new_users` `required` (default: passkey-only roles), `all` or `none` -- new-user emails sent as invites.
  *  - `notify_admin` true, or a callable given ( WP_User, string $change ), to email the site admin when anyone adds or removes a passkey (Notifying).
+ *  - `nudge` false, or a callable given the WP_User answering false, not to suggest a passkey to people with none (Nudging).
  *  - `notify` false, or a callable given ( WP_User, string $change ) answering false, not to email owners when their passkeys, password rule or recovery codes change (Notifying).
  *
  * Hooks, each prefixed with the context:
@@ -84,6 +86,7 @@ final class Passkeys {
 	use Confirming;
 	use Notifying;
 	use Inviting;
+	use Nudging;
 
 	/**
 	 * The longest name a passkey may have.
@@ -160,6 +163,7 @@ final class Passkeys {
 		delete_user_meta( $user_id, $this->handles->meta_key() );
 		delete_user_meta( $user_id, $this->only_key() );
 		delete_user_meta( $user_id, $this->invite_key() );
+		delete_user_meta( $user_id, $this->nudge_key() );
 		$this->recovery->clear( $user_id );
 	}
 
