@@ -16,6 +16,7 @@ use InvalidArgumentException;
 use SugarCommerce\Passkeys\Traits\Passkeys\Managing;
 use SugarCommerce\Passkeys\Traits\Passkeys\PasskeysOnly;
 use SugarCommerce\Passkeys\Traits\Passkeys\Registering;
+use SugarCommerce\Passkeys\Traits\Passkeys\Resets;
 use SugarCommerce\Passkeys\Traits\Passkeys\Sessions;
 use SugarCommerce\Passkeys\Traits\Passkeys\SigningIn;
 use WP_Error;
@@ -69,6 +70,7 @@ final class Passkeys {
 	use Managing;
 	use Sessions;
 	use PasskeysOnly;
+	use Resets;
 
 	/**
 	 * The longest name a passkey may have.

@@ -59,6 +59,26 @@ trait PasskeysOnly {
 		add_filter( 'authenticate', array( $this, 'authenticate_password' ), 30, 3 );
 		add_filter( 'allow_password_reset', array( $this, 'allow_password_reset' ), 10, 2 );
 		add_action( 'application_password_did_authenticate', array( $this, 'application_password_used' ) );
+		add_action( 'lostpassword_post', array( $this, 'lost_password' ), 10, 2 );
+		add_action( 'validate_password_reset', array( $this, 'refuse_reset_link' ), 10, 2 );
+		add_action( $this->context . '_passkey_registered', array( $this, 'registered' ), 10, 2 );
+	}
+
+	/**
+	 * A passkey added: where the account's role must use passkeys, this is
+	 * the moment its password stops working.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed   $passkey The passkey.
+	 * @param WP_User $user    The account.
+	 *
+	 * @return void
+	 */
+	public function registered( mixed $passkey, mixed $user ): void {
+		if ( $user instanceof WP_User && ! $this->passwords_allowed( $user ) ) {
+			$this->passwords_stopped( $user->ID );
+		}
 	}
 
 	/**
@@ -207,6 +227,7 @@ trait PasskeysOnly {
 
 		if ( $on ) {
 			update_user_meta( $user->ID, $this->only_key(), '1' );
+			$this->passwords_stopped( $user->ID );
 		} else {
 			delete_user_meta( $user->ID, $this->only_key() );
 		}
@@ -350,6 +371,31 @@ trait PasskeysOnly {
 		}
 
 		return $this->error( 'required', __( 'This account signs in with a passkey, so it has no password to reset. Use your passkey, or one of your recovery codes in the password box.', 'sugarcommerce' ), 403 );
+	}
+
+	/**
+	 * Close what a password already opened: a reset link still in an inbox,
+	 * and every other signed-in session (one made with a stolen password
+	 * would otherwise outlive the change). The session doing it stays.
+	 *
+	 * @param int $user_id The account.
+	 *
+	 * @return void
+	 */
+	private function passwords_stopped( int $user_id ): void {
+		global $wpdb;
+
+		$wpdb->update( $wpdb->users, array( 'user_activation_key' => '' ), array( 'ID' => $user_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- core keeps the reset key here and has no function to clear it.
+		clean_user_cache( $user_id );
+
+		$sessions = \WP_Session_Tokens::get_instance( $user_id );
+		$token    = get_current_user_id() === $user_id ? wp_get_session_token() : '';
+
+		if ( '' === $token ) {
+			$sessions->destroy_all();
+		} else {
+			$sessions->destroy_others( $token );
+		}
 	}
 
 	/**
