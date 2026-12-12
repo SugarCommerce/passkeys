@@ -96,6 +96,16 @@ final readonly class RelyingParty {
 	 * Addresses with nothing in common cannot share passkeys: the first
 	 * address decides, and the others are left out.
 	 *
+	 * What the wider ID costs: a browser will offer the site's passkeys at
+	 * any address on that domain -- a sister site on another sub-domain,
+	 * say. Nothing made there signs in here: the origin is checked exactly
+	 * (allows()). A network's domain is taken for its sub-domain sites
+	 * because WordPress already shares a sign-in across them: a passkey is
+	 * good where the session it makes is. A site sharing its domain with
+	 * addresses it does not trust names its own relying party instead, as
+	 * does the rare one whose domain behind the `www.` is a public suffix
+	 * (`www.gov.uk`), which browsers refuse as an ID.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param string[] $urls   The site's addresses, the one it signs in at first.

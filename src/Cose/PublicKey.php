@@ -13,6 +13,7 @@ declare( strict_types=1 );
 namespace SugarCommerce\Passkeys\Cose;
 
 use OpenSSLAsymmetricKey;
+use SodiumException;
 use SugarCommerce\Passkeys\Encoding\ByteString;
 use SugarCommerce\Passkeys\Encoding\Cbor;
 use SugarCommerce\Passkeys\Encoding\Der;
@@ -56,11 +57,17 @@ final readonly class PublicKey {
 	private const int CRV_ED25519 = 6;
 
 	/**
-	 * The smallest RSA modulus accepted, in bytes: 2048 bits.
+	 * The smallest RSA key taken, in bits.
 	 *
 	 * @since 1.0.0
 	 */
-	private const int RSA_MIN_BYTES = 256;
+	private const int RSA_MIN_BITS = 2048;
+
+	/**
+	 * The largest RSA key taken, in bits: past any real authenticator's,
+	 * and a bound on what checking a signature can cost.
+	 */
+	private const int RSA_MAX_BITS = 8192;
 
 	/**
 	 * Make one. Use from_cose().
@@ -118,8 +125,14 @@ final readonly class PublicKey {
 	 */
 	public function verify( string $data, string $signature ): bool {
 		if ( Algorithm::EdDSA === $this->algorithm ) {
-			return SODIUM_CRYPTO_SIGN_BYTES === strlen( $signature )
-				&& sodium_crypto_sign_verify_detached( $signature, $data, $this->material );
+			try {
+				return SODIUM_CRYPTO_SIGN_BYTES === strlen( $signature )
+					&& sodium_crypto_sign_verify_detached( $signature, $data, $this->material );
+			} catch ( SodiumException ) {
+				// Where PHP has no sodium, WordPress's own stands in, and throws
+				// at a malformed signature or key where the extension answers no.
+				return false;
+			}
 		}
 
 		$key = openssl_pkey_get_public( $this->material );
@@ -190,7 +203,11 @@ final readonly class PublicKey {
 		$n = ltrim( self::bytes( $map, -1 ), "\x00" );
 		$e = ltrim( self::bytes( $map, -2 ), "\x00" );
 
-		Failure::unless( strlen( $n ) >= self::RSA_MIN_BYTES, Reason::BadKey, 'RSA modulus under 2048 bits' );
+		// Its length in bits: whole bytes after the first, and the first's own.
+		$bits = '' === $n ? 0 : ( strlen( $n ) - 1 ) * 8 + strlen( decbin( ord( $n[0] ) ) );
+
+		Failure::unless( $bits >= self::RSA_MIN_BITS, Reason::BadKey, 'RSA modulus under 2048 bits' );
+		Failure::unless( $bits <= self::RSA_MAX_BITS, Reason::BadKey, 'RSA modulus over 8192 bits' );
 		Failure::unless( '' !== $e && strlen( $e ) <= 4 && ( ord( $e[ strlen( $e ) - 1 ] ) & 1 ) && "\x01" !== $e, Reason::BadKey, 'RSA exponent' );
 
 		$pem = Der::rsa( $n, $e );

@@ -413,16 +413,11 @@
 						redirect_to: options.redirectTo || '',
 					} );
 				} catch ( error ) {
-					// A passkey this site no longer knows -- removed here, or the
-					// site's data reset -- is still offered by the password
-					// manager. Tell it to let go, where the browser can (WebAuthn
-					// Level 3); nothing is sent anywhere, and it is only a hint.
-					if ( error.code && error.code.endsWith( '_passkey_wrong_credential' ) ) {
-						PublicKeyCredential.signalUnknownCredential?.( {
-							rpId: publicKey.rpId || location.hostname,
-							credentialId: credential.id,
-						} ).catch( () => {} );
-					}
+					// A passkey this site does not know is left alone in the
+					// password manager: it may be another site's at the same
+					// address -- a staging copy, an app beside this one -- and
+					// telling the browser to drop it would take it from there.
+					// One removed here is dropped then, from the profile.
 
 					// A passkey was picked and the site turned it down: the
 					// person acted, so a quiet autofill wait may start again.

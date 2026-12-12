@@ -34,9 +34,11 @@ use SugarCommerce\Security\Base64Url;
 final readonly class Credential {
 
 	/**
-	 * The most a posted credential may be, in bytes of JSON. A real one
-	 * is a few kilobytes; an RSA key and attestation certificates stay
-	 * well under this.
+	 * The most a posted credential may be, in bytes of JSON -- or of text
+	 * across its fields, when it arrives decoded. A real one is a few
+	 * kilobytes; an RSA key and attestation certificates stay well under
+	 * this. The CBOR inside a field costs many times its size in memory to
+	 * read, so this is checked before any of it is.
 	 *
 	 * @since 1.0.0
 	 */
@@ -88,6 +90,16 @@ final readonly class Credential {
 	 * @throws Failure When it is not a credential.
 	 */
 	public static function from_array( array $data ): self {
+		$size = 0;
+
+		array_walk_recursive(
+			$data,
+			static function ( mixed $value ) use ( &$size ): void {
+				$size += is_string( $value ) ? strlen( $value ) : 0;
+			}
+		);
+
+		Failure::unless( $size <= self::MAX_JSON, Reason::Malformed, 'credential too large' );
 		Failure::unless( 'public-key' === ( $data['type'] ?? null ), Reason::Malformed, 'type is not public-key' );
 		Failure::unless( is_string( $data['id'] ?? null ) && is_string( $data['rawId'] ?? null ), Reason::Malformed, 'no id' );
 		Failure::unless( $data['id'] === $data['rawId'], Reason::WrongCredential, 'id and rawId differ' );

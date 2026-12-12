@@ -26,8 +26,13 @@ use WP_User;
  * person in -- as a reset link already lets whoever holds it into the
  * account, an invite gives nothing more.
  *
- * A new invite replaces the last one, and adding any passkey or
- * forget_user() ends it.
+ * That holds only where a password is all the account asks for. One that
+ * also signs in with a second step is not invited (invitable()): a reset
+ * link's new password still meets that step, and a passkey would not.
+ *
+ * A new invite replaces the last one; adding any passkey, a change of the
+ * account's email address or password (as core ends a reset link then),
+ * or forget_user() ends it.
  *
  * @since 1.0.0
  */
@@ -67,7 +72,9 @@ trait Inviting {
 	}
 
 	/**
-	 * The account an invite is for, when it is still good.
+	 * The account an invite is for, when it is still good. Each look is
+	 * counted against the plugin's limit (`invite`), the page that opens
+	 * the link included.
 	 *
 	 * @since 1.0.0
 	 *
@@ -77,31 +84,85 @@ trait Inviting {
 	 * @return WP_User|WP_Error
 	 */
 	public function invited( string $login, #[\SensitiveParameter] string $key ): WP_User|WP_Error {
-		$user = get_user_by( 'login', $login );
+		$limited = $this->limited( 'invite' );
 
-		if ( ! $user instanceof WP_User || ! $this->invite_matches( $user, $key ) ) {
-			return $this->error( 'invite_invalid', __( 'This invite link has expired or was already used. Ask for a new one.', 'sugarcommerce' ), 403 );
+		if ( null !== $limited ) {
+			return $limited;
+		}
+
+		$user = get_user_by( 'login', $login );
+		$user = $user instanceof WP_User ? $user : null;
+
+		// Checked even for nobody, so the answer takes as long either way.
+		if ( ! $this->invite_matches( $user, $key ) || null === $user || ! $this->invitable( $user ) ) {
+			return $this->invite_invalid();
 		}
 
 		return $user;
 	}
 
 	/**
-	 * Whether the key is the account's invite, and it has not run out:
-	 * stored as `{made}:{hash}`, good for `invite_days` (3 by default).
+	 * Whether an account may be sent, and may accept, an invite: not one
+	 * that signs in with a second step. Whoever opens an invite makes the
+	 * account's passkey, and a passkey is a whole sign-in from then on, so
+	 * the link would carry its holder past a step the account's owner set
+	 * up to stop exactly that. Such an account adds its passkey from its
+	 * profile, signed in with both.
+	 *
+	 * The Two Factor plugin's accounts are known (Integrations\TwoFactor);
+	 * another plugin's are named through the filter.
+	 *
+	 * @since 1.0.0
 	 *
 	 * @param WP_User $user The account.
-	 * @param string  $key  The key, from the link.
 	 *
 	 * @return bool
 	 */
-	private function invite_matches( WP_User $user, #[\SensitiveParameter] string $key ): bool {
-		$stored = (string) get_user_meta( $user->ID, $this->invite_key(), true );
+	public function invitable( WP_User $user ): bool {
+		/**
+		 * Filter whether an account may be invited to make its first passkey
+		 * from a link sent by email.
+		 *
+		 * @param bool    $invitable Yes, unless it signs in with a second step.
+		 * @param WP_User $user      The account.
+		 *
+		 * @since 1.0.0
+		 */
+		return (bool) apply_filters( $this->context . '_passkey_invitable', true, $user );
+	}
+
+	/**
+	 * The refusal for a link that is not, or is no longer, an invite.
+	 *
+	 * @return WP_Error
+	 */
+	private function invite_invalid(): WP_Error {
+		return $this->error( 'invite_invalid', __( 'This invite link has expired or was already used. Ask for a new one.', 'sugarcommerce' ), 403 );
+	}
+
+	/**
+	 * Whether the key is the account's invite, and it has not run out:
+	 * stored as `{made}:{hash}`, good for `invite_days` (3 by default).
+	 *
+	 * Where there is nothing to check -- no account, no invite, one run
+	 * out -- a hash is made all the same and thrown away: about the work of
+	 * checking one, so how long the answer took does not say which logins
+	 * exist or have an invite waiting.
+	 *
+	 * @param WP_User|null $user The account, or null for a login nobody has.
+	 * @param string       $key  The key, from the link.
+	 *
+	 * @return bool
+	 */
+	private function invite_matches( ?WP_User $user, #[\SensitiveParameter] string $key ): bool {
+		$stored = null !== $user ? (string) get_user_meta( $user->ID, $this->invite_key(), true ) : '';
 		$days   = (int) ( $this->settings['invite_days'] ?? 3 );
 
 		[ $made, $hash ] = array_pad( explode( ':', $stored, 2 ), 2, '' );
 
-		if ( '' === $hash || '' === $key || (int) $made < time() - $days * DAY_IN_SECONDS ) {
+		if ( null === $user || '' === $hash || '' === $key || (int) $made < time() - $days * DAY_IN_SECONDS ) {
+			wp_hash_password( $key );
+
 			return false;
 		}
 
@@ -119,7 +180,7 @@ trait Inviting {
 	 * @return array<string, mixed>|WP_Error
 	 */
 	public function invite_options( string $login, #[\SensitiveParameter] string $key ): array|WP_Error {
-		$user = $this->checked_invite( $login, $key );
+		$user = $this->invited( $login, $key );
 
 		if ( ! $user instanceof WP_User ) {
 			return $user;
@@ -141,20 +202,37 @@ trait Inviting {
 	 * @return Passkey|WP_Error
 	 */
 	public function accept_invite( string $login, #[\SensitiveParameter] string $key, array|string $posted, string $name = '' ): Passkey|WP_Error {
-		$user = $this->checked_invite( $login, $key );
+		$user = $this->invited( $login, $key );
 
 		if ( ! $user instanceof WP_User ) {
 			return $user;
 		}
 
+		// An account suspended since the invite was sent is not let in by it.
+		$barred = $this->barred( $user );
+
+		if ( null !== $barred ) {
+			return $this->refused( $barred );
+		}
+
+		// Taken by whoever deletes it: a link opened twice at once makes one passkey.
+		$invite = (string) get_user_meta( $user->ID, $this->invite_key(), true );
+
+		if ( ! delete_user_meta( $user->ID, $this->invite_key(), $invite ) ) {
+			return $this->refused( $this->invite_invalid() );
+		}
+
 		$passkey = $this->as_invited( $user, fn(): Passkey|WP_Error => $this->register( $user, $posted, $name ) );
 
-		if ( $passkey instanceof Passkey ) {
-			delete_user_meta( $user->ID, $this->invite_key() );
+		if ( ! $passkey instanceof Passkey ) {
+			// Nothing was made: the link is still theirs to try again.
+			update_user_meta( $user->ID, $this->invite_key(), $invite );
 
-			// Made with the face, fingerprint or PIN a passkey needs: a verified sign-in.
-			$this->log_in( new SignIn( $user, $passkey, true ) );
+			return $passkey;
 		}
+
+		// Made with the face, fingerprint or PIN a passkey needs: a verified sign-in.
+		$this->log_in( new SignIn( $user, $passkey, true ) );
 
 		return $passkey;
 	}
@@ -169,9 +247,47 @@ trait Inviting {
 	 * @return bool Whether it was sent.
 	 */
 	public function send_invite( WP_User $user ): bool {
+		if ( '' === $user->user_email || ! $this->invitable( $user ) ) {
+			return false;
+		}
+
 		$email = $this->invite_email( $user );
 
-		return '' !== $user->user_email && wp_mail( $user->user_email, $email['subject'], $email['message'] );
+		return wp_mail( $user->user_email, $email['subject'], $email['message'] );
+	}
+
+	/**
+	 * End an account's invite when its email address or password changes,
+	 * as core ends a reset link then: a link sent to an address the account
+	 * has since left must not open it.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int          $user_id The account.
+	 * @param WP_User|null $before  The account as it was.
+	 *
+	 * @return void
+	 */
+	public function account_updated( mixed $user_id, mixed $before = null ): void {
+		$now = get_userdata( (int) $user_id );
+
+		if ( $before instanceof WP_User && $now instanceof WP_User && ( $before->user_email !== $now->user_email || $before->user_pass !== $now->user_pass ) ) {
+			delete_user_meta( $now->ID, $this->invite_key() );
+		}
+	}
+
+	/**
+	 * End an account's invite when its password is set (account_updated()).
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $password The new password.
+	 * @param int    $user_id  The account.
+	 *
+	 * @return void
+	 */
+	public function password_set( #[\SensitiveParameter] mixed $password, mixed $user_id = 0 ): void {
+		delete_user_meta( (int) $user_id, $this->invite_key() );
 	}
 
 	/**
@@ -191,7 +307,7 @@ trait Inviting {
 		$email = (array) $email;
 		$when  = (string) ( $this->settings['invite_new_users'] ?? 'required' );
 
-		if ( ! $user instanceof WP_User || ! ( 'all' === $when || ( 'required' === $when && $this->required( $user ) ) ) ) {
+		if ( ! $user instanceof WP_User || ! ( 'all' === $when || ( 'required' === $when && $this->required( $user ) ) ) || ! $this->invitable( $user ) ) {
 			return $email;
 		}
 
@@ -234,20 +350,6 @@ trait Inviting {
 	 */
 	public function invite_key(): string {
 		return $this->context . '_invite';
-	}
-
-	/**
-	 * An invite checked, and the attempt counted.
-	 *
-	 * @param string $login From the link.
-	 * @param string $key   From the link.
-	 *
-	 * @return WP_User|WP_Error
-	 */
-	private function checked_invite( string $login, #[\SensitiveParameter] string $key ): WP_User|WP_Error {
-		$limited = $this->limited( 'invite' );
-
-		return null !== $limited ? $limited : $this->invited( $login, $key );
 	}
 
 	/**

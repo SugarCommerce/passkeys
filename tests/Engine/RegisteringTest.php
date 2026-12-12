@@ -12,6 +12,7 @@ namespace SugarCommerce\Passkeys\Tests\Engine;
 use PHPUnit\Framework\TestCase;
 use SugarCommerce\Passkeys\Models\Passkey;
 use SugarCommerce\Passkeys\Tests\Support\Authenticator;
+use SugarCommerce\Security\Base64Url;
 use WP_Error;
 
 /**
@@ -67,6 +68,68 @@ final class RegisteringTest extends TestCase {
 		$this->assertSame( $first, $this->passkeys->creation_options( $user )['user']['id'] );
 		$this->assertSame( 86, strlen( $first ) );
 		$this->assertNotSame( $first, $this->passkeys->creation_options( ts_user( 2, true ) )['user']['id'] );
+	}
+
+	/**
+	 * Two requests making an account's first handle at once go on with the
+	 * same one: the one kept, not the one each made.
+	 *
+	 * @return void
+	 */
+	public function test_a_handle_made_at_the_same_moment_elsewhere_is_the_one_used(): void {
+		$user  = ts_user( 1, true );
+		$other = Base64Url::encode( random_bytes( 64 ) );
+
+		// The other request's handle is kept already, but this one looked a moment before.
+		$GLOBALS['ts_meta'][1]['test_passkey_handle'] = array( $other );
+
+		$stale = static function ( $value, $id, $key ) use ( &$stale ) {
+			if ( 'test_passkey_handle' !== $key ) {
+				return $value;
+			}
+
+			remove_filter( 'get_user_metadata', $stale );
+
+			return '';
+		};
+
+		add_filter( 'get_user_metadata', $stale, 10, 3 );
+
+		$this->assertSame( $other, $this->passkeys->creation_options( $user )['user']['id'] );
+		$this->assertSame( array( $other ), $GLOBALS['ts_meta'][1]['test_passkey_handle'], 'And the one kept is left alone.' );
+	}
+
+	/**
+	 * An account holds no more passkeys than its list shows whole.
+	 *
+	 * @return void
+	 */
+	public function test_an_account_holds_no_more_than_the_limit(): void {
+		$this->passkeys = $this->engine( array( 'per_account' => 2 ) );
+		$user           = ts_user( 1, true );
+
+		$this->add( $user, new Authenticator() );
+		$this->add( $user, new Authenticator() );
+
+		// The browser is not even asked, and one posted all the same is not read.
+		$this->assertError( 'test_passkey_too_many', $this->passkeys->creation_options( $user ) );
+		$this->assertError( 'test_passkey_too_many', $this->passkeys->register( $user, array() ) );
+		$this->assertCount( 2, $this->passkeys->for_user( 1 ) );
+	}
+
+	/**
+	 * By default the limit is 20.
+	 *
+	 * @return void
+	 */
+	public function test_the_limit_is_twenty_by_default(): void {
+		$user = ts_user( 1, true );
+
+		for ( $i = 0; $i < 20; $i++ ) {
+			$this->assertNotInstanceOf( WP_Error::class, $this->add( $user, new Authenticator() ) );
+		}
+
+		$this->assertError( 'test_passkey_too_many', $this->passkeys->creation_options( $user ) );
 	}
 
 	/**

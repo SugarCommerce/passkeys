@@ -169,6 +169,49 @@ final class PublicKeyTest extends TestCase {
 	}
 
 	/**
+	 * A key a few bits short of 2048 is refused, though it fills as many
+	 * bytes: its length is counted in bits.
+	 *
+	 * @return void
+	 */
+	public function test_rsa_a_few_bits_short_is_refused(): void {
+		$cose     = ( new Authenticator( Algorithm::RS256 ) )->cose();
+		$n        = ltrim( $cose[-1]->bytes, "\x00" );
+		$n[0]     = "\x01";
+		$cose[-1] = new ByteString( $n );
+
+		$this->assertSame( 256, strlen( $n ) );
+		$this->assertRefused( Reason::BadKey, $cose );
+	}
+
+	/**
+	 * A key past 8192 bits is refused: no authenticator makes one, and
+	 * checking a signature against it is work somebody else pays for.
+	 *
+	 * @return void
+	 */
+	public function test_rsa_over_8192_bits_is_refused(): void {
+		$cose     = ( new Authenticator( Algorithm::RS256 ) )->cose();
+		$cose[-1] = new ByteString( "\x80" . random_bytes( 1023 ) . "\x01" );
+
+		$this->assertRefused( Reason::BadKey, $cose );
+	}
+
+	/**
+	 * A signature of the right length that is not one is no signature:
+	 * answered, never thrown, whichever sodium PHP has.
+	 *
+	 * @return void
+	 */
+	public function test_a_malformed_eddsa_signature_is_only_wrong(): void {
+		$key = PublicKey::from_cose( CborWriter::encode( ( new Authenticator( Algorithm::EdDSA ) )->cose() ) );
+
+		foreach ( array( str_repeat( "\x00", 64 ), str_repeat( "\xff", 64 ), 'short' ) as $signature ) {
+			$this->assertFalse( $key->verify( 'data', $signature ) );
+		}
+	}
+
+	/**
 	 * Rsa exponent must be odd and not one.
 	 *
 	 * @return void

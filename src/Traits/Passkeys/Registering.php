@@ -148,6 +148,14 @@ trait Registering {
 			return $unavailable;
 		}
 
+		// No more than a list shows whole: a passkey nobody can see is one
+		// nobody can remove.
+		$most = (int) ( $this->settings['per_account'] ?? 20 );
+
+		if ( $most > 0 && count( $this->store->for_user( $user->ID ) ) >= $most ) {
+			return $this->error( 'too_many', __( 'This account has as many passkeys as it can hold. Remove one that is no longer used first.', 'sugarcommerce' ), 409 );
+		}
+
 		// Accepting an invite: the link is the proof, as a reset link is.
 		if ( 0 !== $user->ID && $this->inviting === $user->ID ) {
 			return null;

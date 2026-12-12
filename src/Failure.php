@@ -25,14 +25,25 @@ use RuntimeException;
 final class Failure extends RuntimeException {
 
 	/**
+	 * The most of a detail that is kept.
+	 *
+	 * @since 1.0.0
+	 */
+	public const int MAX_DETAIL = 200;
+
+	/**
 	 * Make one.
 	 *
 	 * @since 1.0.0
 	 *
 	 * @param Reason $reason Which check failed.
-	 * @param string $detail For the log.
+	 * @param string $detail For the log. It may quote what was posted, and a
+	 *                       log is read by people and programs: printable
+	 *                       ASCII only, and cut short.
 	 */
 	public function __construct( public readonly Reason $reason, string $detail = '' ) {
+		$detail = substr( (string) preg_replace( '/[^\x20-\x7E]/', '?', $detail ), 0, self::MAX_DETAIL );
+
 		parent::__construct( '' === $detail ? $reason->value : $reason->value . ': ' . $detail );
 	}
 

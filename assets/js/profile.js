@@ -165,7 +165,10 @@
 			remove.setAttribute( 'aria-label', words.revoke + ' "' + passkey.name + '"' );
 			remove.addEventListener( 'click', () => {
 				if ( window.confirm( words.revoke_ask ) ) {
-					run( () => client.remove( passkey.id, config.user ), words.revoked );
+					run( async () => {
+						await client.remove( passkey.id, config.user );
+						forget( passkey );
+					}, words.revoked );
 				}
 			} );
 
@@ -321,6 +324,13 @@
 			);
 		}
 
+		// Codes are made by someone holding one of the account's passkeys.
+		if ( passkeys.length === 0 ) {
+			nodes.push( el( 'p', { className: 'description', textContent: words.codes_first } ) );
+
+			return nodes;
+		}
+
 		const make = button( account.recovery_codes > 0 ? words.codes_remake : words.codes_make, async () => {
 			if ( account.recovery_codes > 0 && ! window.confirm( words.codes_confirm ) ) {
 				return;
@@ -344,10 +354,13 @@
 	}
 
 	/**
-	 * Keep the owner's password manager in step with the site: the name it
-	 * shows for their passkeys (a changed email or display name), and which
-	 * of them still work here, so a removed one is hidden. Browsers without
-	 * the signals skip it.
+	 * Keep the name the owner's password manager shows for their passkeys
+	 * in step with the site (a changed email or display name). Browsers
+	 * without the signals skip it.
+	 *
+	 * Never the list of passkeys the site accepts: a browser told that list
+	 * hides every other passkey it holds for the account, and a copy of the
+	 * site at the same address would hide the ones made on the real one.
 	 */
 	function signal() {
 		const signals = config.signals;
@@ -356,20 +369,32 @@
 			return;
 		}
 
-		const ignore = () => {};
-
 		PublicKeyCredential.signalCurrentUserDetails?.( {
 			rpId: signals.rpId,
 			userId: signals.userId,
 			name: signals.name,
 			displayName: signals.displayName,
-		} )?.catch( ignore );
+		} )?.catch( () => {} );
+	}
 
-		PublicKeyCredential.signalAllAcceptedCredentials?.( {
+	/**
+	 * Tell the owner's password manager that a passkey just removed here is
+	 * gone, so it stops offering it. Said only of one this site has itself
+	 * removed, at the owner's word.
+	 *
+	 * @param {{ credential_id: string }} passkey The passkey removed.
+	 */
+	function forget( passkey ) {
+		const signals = config.signals;
+
+		if ( ! signals || ! signals.rpId || ! window.PublicKeyCredential ) {
+			return;
+		}
+
+		PublicKeyCredential.signalUnknownCredential?.( {
 			rpId: signals.rpId,
-			userId: signals.userId,
-			allAcceptedCredentialIds: signals.accepted,
-		} )?.catch( ignore );
+			credentialId: passkey.credential_id,
+		} )?.catch( () => {} );
 	}
 
 	/**
@@ -444,11 +469,6 @@
 			await change();
 			passkeys = await client.list( config.user );
 			draw();
-
-			if ( config.signals && config.signals.userId ) {
-				config.signals.accepted = passkeys.map( ( passkey ) => passkey.credential_id );
-				signal();
-			}
 
 			// A passkey more or fewer changes whether passwords can be turned off.
 			if ( account ) {

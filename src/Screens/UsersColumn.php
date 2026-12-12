@@ -64,6 +64,7 @@ final class UsersColumn {
 		add_filter( 'manage_users_custom_column', array( $this, 'cell' ), 10, 3 );
 		add_action( 'pre_user_query', array( $this, 'forget' ) );
 		add_filter( 'bulk_actions-users', array( $this, 'bulk_action' ) );
+		add_action( 'restrict_manage_users', array( $this, 'nonce' ) );
 		add_filter( 'handle_bulk_actions-users', array( $this, 'bulk_invite' ), 10, 3 );
 		add_action( 'admin_notices', array( $this, 'invited' ) );
 	}
@@ -88,9 +89,29 @@ final class UsersColumn {
 	}
 
 	/**
+	 * The bulk action's own nonce, in the list's form.
+	 *
+	 * Core checks the list's nonce for its own bulk actions only, and takes
+	 * it out of the address before a plugin's is asked. Without one of its
+	 * own, a link on any page would send invites as whoever followed it.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $which `top` or `bottom`: the form holds both.
+	 *
+	 * @return void
+	 */
+	public function nonce( mixed $which ): void {
+		if ( 'top' === $which && current_user_can( 'edit_users' ) ) {
+			wp_nonce_field( $this->context . '_invite', $this->context . '_nonce', false );
+		}
+	}
+
+	/**
 	 * Send an invite to each account picked that may have one: one this
-	 * person may edit, with an email address and no passkey yet. Core has
-	 * checked the list's nonce before asking.
+	 * person may edit, with an email address, no passkey yet and no second
+	 * step (Passkeys::invitable()). The request must carry the action's own
+	 * nonce (nonce()): core has checked none for it.
 	 *
 	 * @since 1.0.0
 	 *
@@ -107,6 +128,8 @@ final class UsersColumn {
 			return $redirect;
 		}
 
+		check_admin_referer( $this->context . '_invite', $this->context . '_nonce' );
+
 		$ids    = Input::id_list( (array) $user_ids );
 		$counts = $this->passkeys->counts( $ids );
 		$tally  = array(
@@ -118,7 +141,7 @@ final class UsersColumn {
 		foreach ( $ids as $id ) {
 			$user = get_userdata( $id );
 
-			if ( ! $user instanceof WP_User || ! current_user_can( 'edit_user', $id ) || '' === $user->user_email || ( $counts[ $id ] ?? 0 ) > 0 ) {
+			if ( ! $user instanceof WP_User || ! current_user_can( 'edit_user', $id ) || '' === $user->user_email || ( $counts[ $id ] ?? 0 ) > 0 || ! $this->passkeys->invitable( $user ) ) {
 				++$tally['skipped'];
 				continue;
 			}
@@ -159,7 +182,7 @@ final class UsersColumn {
 
 		if ( $skipped > 0 ) {
 			/* translators: %d: how many accounts were left out. */
-			$text = sprintf( _n( '%d account was left out: it already has a passkey or has no email address.', '%d accounts were left out: they already have a passkey or have no email address.', $skipped, 'sugarcommerce' ), $skipped );
+			$text = sprintf( _n( '%d account was left out: it already has a passkey, signs in with a second step, or has no email address.', '%d accounts were left out: they already have a passkey, sign in with a second step, or have no email address.', $skipped, 'sugarcommerce' ), $skipped );
 			wp_admin_notice(
 				esc_html( $text ),
 				array(

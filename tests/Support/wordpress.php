@@ -121,6 +121,13 @@ class WP_Error {
 }
 
 class WP_User {
+	/**
+	 * Core's standing for the account: 0 unless something has marked it.
+	 *
+	 * @var int
+	 */
+	public int $user_status = 0;
+
 	public function __construct( public int $ID = 0, public string $user_login = '', public string $display_name = '' ) {}
 }
 
@@ -207,6 +214,14 @@ function is_multisite() {
 	return false;
 }
 
+function wp_authenticate_spam_check( $user ) {
+	return $user;
+}
+
+function wp_strip_all_tags( $text ) {
+	return trim( strip_tags( (string) $text ) );
+}
+
 function get_bloginfo( $show = '' ) {
 	return 'Example';
 }
@@ -234,13 +249,28 @@ function delete_transient( $name ) {
 }
 
 function get_user_meta( $id, $key, $single = false ) {
+	// As core lets a filter answer first: how a test stands in for a cache gone stale.
+	$short = apply_filters( 'get_user_metadata', null, $id, $key, $single );
+
+	if ( null !== $short ) {
+		return $short;
+	}
+
 	$values = $GLOBALS['ts_meta'][ $id ][ $key ] ?? array();
 
 	return $single ? ( $values[0] ?? '' ) : $values;
 }
-function add_user_meta( $id, $key, $value ) {
+function add_user_meta( $id, $key, $value, $unique = false ) {
+	if ( $unique && array() !== ( $GLOBALS['ts_meta'][ $id ][ $key ] ?? array() ) ) {
+		return false;
+	}
+
 	$GLOBALS['ts_meta'][ $id ][ $key ][] = $value;
 
+	return true;
+}
+
+function wp_cache_delete( $key, $group = '' ) {
 	return true;
 }
 function update_user_meta( $id, $key, $value ) {

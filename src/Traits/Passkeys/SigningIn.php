@@ -33,8 +33,10 @@ use WP_User;
  * verified. With an account given -- a second step after its password --
  * only its passkeys may answer, and verification is not required.
  *
- * Every refusal reads the same to the person whatever went wrong, so the
- * answer never says whether a passkey, or an account, exists.
+ * A refusal never names an account, and nothing is said of one until a
+ * passkey of its own has answered: the code says which check failed, for
+ * scripts and logs, and a credential ID cannot be guessed, so no code
+ * tells a stranger whether an account, or a passkey, exists.
  *
  * @since 1.0.0
  */
@@ -122,6 +124,70 @@ trait SigningIn {
 		$now = self::now();
 		$this->store->touch( $passkey->id, $assertion->sign_count, $assertion->backed_up, $now );
 
+		// A whole sign-in, not a second step after a password that was already asked.
+		$barred = null === $user ? $this->barred( $owner ) : null;
+
+		if ( null !== $barred ) {
+			return $this->refused( $barred );
+		}
+
 		return new SignIn( $owner, $this->store->get( $passkey->id ) ?? $passkey, $assertion->verified );
+	}
+
+	/**
+	 * Why an account whose passkey answered may not sign in all the same,
+	 * or null: what WordPress and other plugins say about the account
+	 * itself, as a password sign-in would be told.
+	 *
+	 * A network's spam mark, as core checks it; a `user_status` other than
+	 * 0, where BuddyPress and others mark a spammer or an account not yet
+	 * activated; then `wp_authenticate_user`, where plugins that approve,
+	 * verify, lock or suspend accounts refuse a sign-in -- asked with no
+	 * password, since none was typed. Only ever asked once the passkey, or
+	 * a recovery code, is verified, so the answer says nothing to anyone
+	 * but its holder.
+	 *
+	 * Not the whole `authenticate` filter: captchas and other plugins'
+	 * second steps answer there for a form that was never filled in, and
+	 * would refuse every passkey. A plugin that keeps accounts out only
+	 * there says so through `{context}_passkey_barred`.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param WP_User $user The account.
+	 *
+	 * @return WP_Error|null
+	 */
+	public function barred( WP_User $user ): ?WP_Error {
+		$verdict = wp_authenticate_spam_check( $user );
+
+		if ( ! is_wp_error( $verdict ) && 0 !== (int) ( $user->user_status ?? 0 ) ) {
+			$verdict = new WP_Error( 'inactive', '' );
+		}
+
+		if ( ! is_wp_error( $verdict ) ) {
+			/** This filter is documented in wp-includes/user.php */
+			$verdict = apply_filters( 'wp_authenticate_user', $user, '' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's own hook, asked as core asks it.
+		}
+
+		$refusal = null;
+
+		if ( is_wp_error( $verdict ) ) {
+			$message = trim( wp_strip_all_tags( $verdict->get_error_message() ) );
+			$refusal = $this->error( 'barred', '' !== $message ? $message : __( 'This account cannot sign in.', 'sugarcommerce' ), 403 );
+		}
+
+		/**
+		 * Filter the refusal for an account that may not sign in with its
+		 * passkey: null to let it in, a WP_Error to keep it out.
+		 *
+		 * @param WP_Error|null $refusal What WordPress and other plugins said.
+		 * @param WP_User       $user    The account.
+		 *
+		 * @since 1.0.0
+		 */
+		$refusal = apply_filters( $this->context . '_passkey_barred', $refusal, $user );
+
+		return $refusal instanceof WP_Error ? $refusal : null;
 	}
 }

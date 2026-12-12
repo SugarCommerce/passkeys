@@ -281,57 +281,6 @@ trait PasskeysOnly {
 	}
 
 	/**
-	 * New recovery codes for the signed-in account, replacing its old ones.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param WP_User $user The account: only its owner may.
-	 *
-	 * @return string[]|WP_Error The codes, to show once.
-	 */
-	public function recovery_codes( WP_User $user ): array|WP_Error {
-		if ( 0 === $user->ID || get_current_user_id() !== $user->ID ) {
-			return $this->error( 'not_owner', __( 'Only the account holder can make their recovery codes.', 'sugarcommerce' ), 403 );
-		}
-
-		$refused = $this->may_change( $user );
-
-		if ( null !== $refused ) {
-			return $refused;
-		}
-
-		$codes = $this->recovery->generate( $user->ID );
-
-		do_action( $this->context . '_recovery_codes_made', $user );
-
-		return $codes;
-	}
-
-	/**
-	 * Start an account over: its passkeys, recovery codes and choice gone,
-	 * and its password working again. For an administrator helping somebody
-	 * who lost everything (the plugin's CLI), not for a screen: nothing here
-	 * asks who is doing it.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param int $user_id The account.
-	 *
-	 * @return void
-	 */
-	public function reset_account( int $user_id ): void {
-		foreach ( $this->store->for_user( $user_id ) as $passkey ) {
-			$this->store->remove( $passkey->id );
-			$this->end_sessions( $user_id, $passkey->id );
-		}
-
-		$this->recovery->clear( $user_id );
-		delete_user_meta( $user_id, $this->only_key() );
-
-		do_action( $this->context . '_account_reset', $user_id );
-	}
-
-	/**
 	 * Refuse a password for an account that no longer signs in with one, and
 	 * take a recovery code in its place.
 	 *
@@ -379,6 +328,14 @@ trait PasskeysOnly {
 		}
 
 		if ( $this->recovery->use( $account->ID, $password ) ) {
+			// A code stands in for the passkey, not for the account's standing:
+			// one kept out of a passkey sign-in is kept out of this too.
+			$barred = $this->barred( $account );
+
+			if ( null !== $barred ) {
+				return $this->refused( $barred );
+			}
+
 			// The session it makes is a confirmed one: someone who lost every
 			// passkey can still remove them, and make new codes.
 			$confirm = static function ( mixed $session, mixed $user_id ) use ( $account, &$confirm ): mixed {

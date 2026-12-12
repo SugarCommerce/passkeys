@@ -91,11 +91,12 @@ in the password box; each works once, and `limit` is asked about it as
 helps someone who lost everything.
 
 Once a password no longer opens an account, a stolen session must not be
-enough to change it: adding or removing a passkey, making recovery codes
-or turning the password back on asks that the session was confirmed in the
-last few minutes -- by signing in with a passkey or a recovery code, or with
-`confirm()` (the profile offers a "Confirm with a passkey" button). When the
-password stops working it is replaced with a random one
+enough to change it: adding or removing a passkey or turning the password
+back on asks that the session was confirmed in the last few minutes -- by signing in with a passkey or a recovery code, or with
+`confirm()` (the profile offers a "Confirm with a passkey" button). Recovery
+codes ask for that always, and for a passkey to stand behind them: a code
+works once the password does not, so a password alone must never have been
+enough to make one. When the password stops working it is replaced with a random one
 (`{context}_scramble_password`), any reset link dies and every other session
 ends. The owner is emailed about each change (`notify`, and
 `{context}_security_email`). On a multisite network a role counts wherever
@@ -106,7 +107,26 @@ the account has it, as a sign-in cookie from one site opens the others.
 makes the account's first passkey and signs them in -- no password, ever.
 Core's new-user email becomes an invite for passkey-only roles
 (`invite_new_users`), and the Users list's Bulk actions has "Send passkey
-invite", for anyone picked who has no passkey yet.
+invite", for anyone picked who has no passkey yet. An account that signs in
+with a second step is never invited (`{context}_passkey_invitable`; the Two
+Factor plugin's are known): the link would be a way round the step. An
+invite ends when its passkey is made, and when the account's email address
+or password changes, as core ends a reset link.
+
+**Who may sign in.** A passkey sign-in asks what a password sign-in would
+about the account itself: a network's spam mark, core's `user_status`, and
+`wp_authenticate_user`, where plugins that approve, lock or suspend accounts
+answer. A recovery code and an invite ask the same. Not the whole
+`authenticate` filter, where captchas and other plugins' second steps answer
+for a form nobody filled in; `{context}_passkey_barred` has the last word.
+
+**The site's address.** By default the relying party is the domain the
+site's login and front end share, without a leading `www.` -- so passkeys
+outlive adding or dropping the `www` -- and, on a multisite network, the
+network's domain for the sites on it, as WordPress shares a sign-in across
+them. Set `site` to scope it differently (`RelyingParty::for_site()` says
+what the wider ID costs). An account holds 20 passkeys at most
+(`per_account`).
 
 `Integrations\Shops\Shops` puts the button on WooCommerce's and Easy Digital
 Downloads' login forms, and the Passkeys section under their account
@@ -119,7 +139,9 @@ query for the page (`Store::counts()`).
 
 The profile also keeps the owner's password manager in step, with the
 WebAuthn signals: the name it shows (after an email or display name
-change), and which passkeys the site still accepts.
+change), and a passkey just removed there. A browser is never told to drop
+a passkey the site merely does not know: it may be another site's at the
+same address, a staging copy's say.
 
 ## A login form on the front end
 

@@ -91,6 +91,7 @@ final class Scripts {
 			/* translators: %d: how many recovery codes are left. */
 			'codes_many'      => __( '%d recovery codes left.', 'sugarcommerce' ),
 			'codes_make'      => __( 'Make Recovery Codes', 'sugarcommerce' ),
+			'codes_first'     => __( 'Add a passkey first: a recovery code is for the day you cannot use it.', 'sugarcommerce' ),
 			'codes_remake'    => __( 'Make New Codes', 'sugarcommerce' ),
 			'codes_confirm'   => __( 'Your old recovery codes will stop working. Make new ones?', 'sugarcommerce' ),
 			'codes_shown'     => __( 'Save these somewhere safe, such as your password manager. They will not be shown again.', 'sugarcommerce' ),

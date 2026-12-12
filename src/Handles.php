@@ -56,12 +56,19 @@ final class Handles {
 	public function for_user( int $user_id ): string {
 		$handle = $this->existing( $user_id );
 
-		if ( '' === $handle ) {
-			$handle = random_bytes( self::BYTES );
-			update_user_meta( $user_id, $this->meta_key(), Base64Url::encode( $handle ) );
+		if ( '' !== $handle ) {
+			return $handle;
 		}
 
-		return $handle;
+		// Added only if there is none, then read back: of two requests making
+		// an account's first at once -- two tabs opened together -- both go on
+		// with the one that was kept. A passkey made with the other would
+		// never sign in.
+		if ( ! add_user_meta( $user_id, $this->meta_key(), Base64Url::encode( random_bytes( self::BYTES ) ), true ) ) {
+			wp_cache_delete( $user_id, 'user_meta' );
+		}
+
+		return $this->existing( $user_id );
 	}
 
 	/**

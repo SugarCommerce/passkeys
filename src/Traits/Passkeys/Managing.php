@@ -44,15 +44,20 @@ trait Managing {
 
 	/**
 	 * What the browser's password manager should show for this account's
-	 * passkeys, and which of them the site still accepts -- for the WebAuthn
-	 * signals that keep it up to date (signalCurrentUserDetails,
-	 * signalAllAcceptedCredentials). Empty for an account that never had one.
+	 * passkeys -- for the WebAuthn signals that keep it up to date
+	 * (signalCurrentUserDetails, and signalUnknownCredential for a passkey
+	 * just removed). Empty for an account that never had one.
+	 *
+	 * Never the list of passkeys the site accepts: a browser told that list
+	 * hides every other passkey it holds for the account, and a copy of the
+	 * site at the same address -- a staging copy, an old backup restored --
+	 * would hide the ones made since on the real one.
 	 *
 	 * @since 1.0.0
 	 *
 	 * @param WP_User $user The account.
 	 *
-	 * @return array{rpId: string, userId: string, name: string, displayName: string, accepted: string[]}|array{}
+	 * @return array{rpId: string, userId: string, name: string, displayName: string}|array{}
 	 */
 	public function signals( WP_User $user ): array {
 		$handle = $this->handles->existing( $user->ID );
@@ -66,7 +71,6 @@ trait Managing {
 			'userId'      => Base64Url::encode( $handle ),
 			'name'        => $user->user_login,
 			'displayName' => '' !== $user->display_name ? $user->display_name : $user->user_login,
-			'accepted'    => array_map( static fn( Passkey $passkey ): string => $passkey->credential_id, $this->for_user( $user->ID ) ),
 		);
 	}
 
@@ -141,7 +145,10 @@ trait Managing {
 			return $refused;
 		}
 
-		$this->store->remove( $id );
+		if ( ! $this->store->remove( $id ) ) {
+			return $this->error( 'not_removed', __( 'That passkey could not be removed. Please try again.', 'sugarcommerce' ), 500 );
+		}
+
 		$this->end_sessions( $user->ID, $id );
 
 		do_action( $this->context . '_passkey_removed', $passkey );

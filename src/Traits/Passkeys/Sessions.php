@@ -73,6 +73,37 @@ trait Sessions {
 	}
 
 	/**
+	 * Mark the next session made for an account as this passkey's: for a
+	 * second step, where the session is made by whoever asked for it (Two
+	 * Factor), a moment after the passkey answered. Removing the passkey
+	 * then ends it, as it ends one a whole sign-in made.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param SignIn $sign_in From authenticate().
+	 *
+	 * @return void
+	 */
+	public function mark_next_session( SignIn $sign_in ): void {
+		$mark = static function ( mixed $session, mixed $user_id ) use ( $sign_in, &$mark ): mixed {
+			if ( (int) $user_id !== $sign_in->user->ID ) {
+				return $session;
+			}
+
+			remove_filter( 'attach_session_information', $mark );
+
+			return (array) $session + array_filter(
+				array(
+					'passkey'   => $sign_in->passkey->id,
+					'confirmed' => $sign_in->verified ? time() : 0,
+				)
+			);
+		};
+
+		add_filter( 'attach_session_information', $mark, 10, 2 );
+	}
+
+	/**
 	 * Whether the person signed in recently enough to add or remove a
 	 * passkey, as the `recent` setting asks.
 	 *

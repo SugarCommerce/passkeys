@@ -11,7 +11,9 @@ namespace SugarCommerce\Passkeys\Tests\Engine;
 
 use PHPUnit\Framework\TestCase;
 use SugarCommerce\Passkeys\Models\Passkey;
+use SugarCommerce\Passkeys\Passkeys;
 use SugarCommerce\Passkeys\Tests\Support\Authenticator;
+use SugarCommerce\Passkeys\Tests\Support\Unremovable;
 use WP_Error;
 
 /**
@@ -75,6 +77,22 @@ final class ManagingTest extends TestCase {
 		$this->assertInstanceOf( Passkey::class, $this->passkeys->remove( $user, $passkey->id ) );
 		$this->assertSame( array(), $this->passkeys->for_user( 1 ) );
 		$this->assertCount( 1, ts_fired( 'test_passkey_removed' ) );
+	}
+
+	/**
+	 * A passkey the store did not remove is not said to be gone: the owner
+	 * would be told it can no longer sign in while it still can.
+	 *
+	 * @return void
+	 */
+	public function test_a_passkey_the_store_kept_is_not_said_to_be_removed(): void {
+		$this->passkeys = new Passkeys( 'test', new Unremovable() );
+		$user           = ts_user( 1, true );
+		$passkey        = $this->add( $user, new Authenticator() );
+
+		$this->assertError( 'test_passkey_not_removed', $this->passkeys->remove( $user, $passkey->id ) );
+		$this->assertCount( 1, $this->passkeys->for_user( 1 ) );
+		$this->assertCount( 0, ts_fired( 'test_passkey_removed' ) );
 	}
 
 	/**

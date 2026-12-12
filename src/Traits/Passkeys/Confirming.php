@@ -27,6 +27,10 @@ use WP_User;
  * the same few minutes (`recent`): by signing in with a passkey or a
  * recovery code, or by answering a passkey prompt (confirm()).
  *
+ * Recovery codes ask for it always (PasskeysOnly::recovery_codes()): a
+ * code works once the password does not, so it must not be something a
+ * password alone could have made beforehand.
+ *
  * An administrator changing somebody else's account cannot answer for
  * their passkeys, and is asked only for a recent sign-in, as before.
  *
@@ -110,11 +114,20 @@ trait Confirming {
 			return $refused;
 		}
 
-		if ( get_current_user_id() === $account->ID && ! $this->passwords_allowed( $account ) && ! $this->confirmed() ) {
-			return $this->error( 'confirm', __( 'Confirm it is you with one of your passkeys first.', 'sugarcommerce' ), 401 );
+		if ( get_current_user_id() === $account->ID && ! $this->passwords_allowed( $account ) ) {
+			return $this->unconfirmed();
 		}
 
 		return null;
+	}
+
+	/**
+	 * The refusal for a session not confirmed with a passkey, or null.
+	 *
+	 * @return WP_Error|null
+	 */
+	private function unconfirmed(): ?WP_Error {
+		return $this->confirmed() ? null : $this->error( 'confirm', __( 'Confirm it is you with one of your passkeys first.', 'sugarcommerce' ), 401 );
 	}
 
 	/**

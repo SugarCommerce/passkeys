@@ -90,6 +90,78 @@ final class SigningInTest extends TestCase {
 	}
 
 	/**
+	 * An account another plugin keeps out of a password sign-in -- not yet
+	 * approved, suspended, locked -- is kept out of a passkey sign-in too,
+	 * and told in that plugin's words.
+	 *
+	 * @return void
+	 */
+	public function test_an_account_another_plugin_keeps_out_cannot_sign_in(): void {
+		$device = $this->registered( 1 );
+
+		add_filter( 'wp_authenticate_user', static fn( $user, $password ) => new WP_Error( 'pending', '<strong>Error:</strong> Your account is awaiting approval.' ), 10, 2 );
+
+		$refused = $this->sign_in( $device );
+
+		$this->assertError( 'test_passkey_barred', $refused );
+		$this->assertSame( 'Error: Your account is awaiting approval.', $refused->get_error_message() );
+		$this->assertSame( 403, $refused->get_error_data()['status'] );
+		$this->assertCount( 1, ts_fired( 'test_passkey_failed' ) );
+	}
+
+	/**
+	 * An account core's own column marks as not in good standing -- a
+	 * spammer, one not yet activated -- cannot sign in.
+	 *
+	 * @return void
+	 */
+	public function test_an_account_marked_inactive_cannot_sign_in(): void {
+		$device = $this->registered( 1 );
+
+		$GLOBALS['ts_users'][1]->user_status = 1;
+
+		$this->assertError( 'test_passkey_barred', $this->sign_in( $device ) );
+	}
+
+	/**
+	 * The site has the last word: it can let an account in, or keep one out.
+	 *
+	 * @return void
+	 */
+	public function test_the_site_has_the_last_word_on_who_is_kept_out(): void {
+		$device = $this->registered( 1 );
+
+		add_filter( 'wp_authenticate_user', static fn() => new WP_Error( 'pending', 'No.' ) );
+		add_filter( 'test_passkey_barred', static fn( $refusal, $user ) => 1 === $user->ID ? null : $refusal, 10, 2 );
+
+		$this->assertInstanceOf( SignIn::class, $this->sign_in( $device ) );
+
+		ts_reset();
+		$this->passkeys = $this->engine();
+		$device         = $this->registered( 1 );
+
+		add_filter( 'test_passkey_barred', static fn() => new WP_Error( 'mine', 'Not today.' ) );
+
+		$this->assertError( 'mine', $this->sign_in( $device ) );
+	}
+
+	/**
+	 * A second step comes after a password sign-in that was already asked
+	 * all of this: it is not asked again.
+	 *
+	 * @return void
+	 */
+	public function test_a_second_step_is_not_asked_who_is_kept_out(): void {
+		$device = new Authenticator();
+		$user   = ts_user( 1, true );
+		$this->add( $user, $device );
+
+		add_filter( 'wp_authenticate_user', static fn() => new WP_Error( 'captcha', 'A form that was never filled in.' ) );
+
+		$this->assertInstanceOf( SignIn::class, $this->sign_in( $device, array(), $user ) );
+	}
+
+	/**
 	 * Another accounts handle is refused.
 	 *
 	 * @return void

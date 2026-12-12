@@ -165,7 +165,16 @@ final class Provider extends Two_Factor_Provider {
 			return false;
 		}
 
-		return self::$passkeys->authenticate( $posted, $user ) instanceof SignIn;
+		$sign_in = self::$passkeys->authenticate( $posted, $user );
+
+		if ( ! $sign_in instanceof SignIn ) {
+			return false;
+		}
+
+		// Two Factor makes the session next: it is this passkey's too.
+		self::$passkeys->mark_next_session( $sign_in );
+
+		return true;
 	}
 
 	/**

@@ -20,6 +20,7 @@ use SugarCommerce\Passkeys\Traits\Passkeys\Notifying;
 use SugarCommerce\Passkeys\Traits\Passkeys\Nudging;
 use SugarCommerce\Passkeys\Traits\Passkeys\PasskeysOnly;
 use SugarCommerce\Passkeys\Traits\Passkeys\PasswordRule;
+use SugarCommerce\Passkeys\Traits\Passkeys\Recovering;
 use SugarCommerce\Passkeys\Traits\Passkeys\Registering;
 use SugarCommerce\Passkeys\Traits\Passkeys\Resets;
 use SugarCommerce\Passkeys\Traits\Passkeys\Sessions;
@@ -54,6 +55,7 @@ use WP_Error;
  *    whether passwords may be turned off, and for which roles they must be (PasskeysOnly);
  *  - `allow_passwords` bool, or a callable -- every password rule off, for an owner locked out.
  *  - `admin_lockout` a callable given ( WP_User ) answering what the only administrator, who lost every passkey and code, can do -- in the email sent in place of a reset link; everyone else is told to ask an administrator.
+ *  - `per_account` the most passkeys an account may have, 20 by default (0 for no limit: the store must then list them all).
  *  - `invite_days` how long a passkey invite works (Inviting), 3 by default.
  *  - `invite_new_users` `required` (default: passkey-only roles), `all` or `none` -- new-user emails sent as invites.
  *  - `notify_admin` true, or a callable given ( WP_User, string $change ), to email the site admin when anyone adds or removes a passkey (Notifying).
@@ -66,6 +68,8 @@ use WP_Error;
  *  - `_passkey_signing_in`  ( Passkey, WP_User ) -- just before wp_login, to say how
  *  - `_passkey_signed_in`   ( Passkey, WP_User ) -- after the session is made
  *  - `_passkey_failed`      ( WP_Error, Failure|null ) -- any refused registration or sign-in
+ *  - `_passkey_barred`      filter ( WP_Error|null, WP_User ) -- keep an account out of a passkey sign-in, or let it in (SigningIn::barred())
+ *  - `_passkey_invitable`   filter ( bool, WP_User ) -- whether an account may be sent an invite (Inviting::invitable())
  *  - `_passkey_renamed`     ( Passkey, string $was )
  *  - `_passkey_removed`     ( Passkey )
  *  - `_passkeys_only_changed` ( WP_User, bool $on )
@@ -83,6 +87,7 @@ final class Passkeys {
 	use Sessions;
 	use PasskeysOnly;
 	use PasswordRule;
+	use Recovering;
 	use Resets;
 	use Confirming;
 	use Notifying;
@@ -148,6 +153,8 @@ final class Passkeys {
 		$this->guard_passwords();
 		$this->notify_owners();
 		add_filter( 'wp_new_user_notification_email', array( $this, 'new_user_email' ), 10, 2 );
+		add_action( 'profile_update', array( $this, 'account_updated' ), 10, 2 );
+		add_action( 'wp_set_password', array( $this, 'password_set' ), 10, 2 );
 	}
 
 	/**
