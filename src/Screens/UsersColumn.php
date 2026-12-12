@@ -47,7 +47,7 @@ final class UsersColumn {
 	 * @param Passkeys $passkeys The engine.
 	 * @param string   $context  The engine's context, for the column's key.
 	 */
-	public function __construct( private readonly Passkeys $passkeys, string $context ) {
+	public function __construct( private readonly Passkeys $passkeys, private readonly string $context ) {
 		$this->key = $context . '_sign_in';
 	}
 
@@ -80,7 +80,7 @@ final class UsersColumn {
 		$actions = (array) $actions;
 
 		if ( current_user_can( 'edit_users' ) ) {
-			$actions[ $this->key . '_invite' ] = __( 'Send passkey invite', 'sugarcommerce' );
+			$actions[ $this->context . '_invite' ] = __( 'Send passkey invite', 'sugarcommerce' );
 		}
 
 		return $actions;
@@ -102,7 +102,7 @@ final class UsersColumn {
 	public function bulk_invite( mixed $redirect, mixed $action, mixed $user_ids ): string {
 		$redirect = (string) $redirect;
 
-		if ( $this->key . '_invite' !== $action ) {
+		if ( $this->context . '_invite' !== $action ) {
 			return $redirect;
 		}
 
@@ -125,7 +125,7 @@ final class UsersColumn {
 			++$tally[ $this->passkeys->send_invite( $user ) ? 'sent' : 'failed' ];
 		}
 
-		return add_query_arg( array( $this->key . '_invites' => implode( '-', $tally ) ), remove_query_arg( $this->key . '_invites', $redirect ) );
+		return add_query_arg( array( $this->context . '_invites' => implode( '-', $tally ) ), remove_query_arg( $this->context . '_invites', $redirect ) );
 	}
 
 	/**
@@ -136,7 +136,7 @@ final class UsersColumn {
 	 * @return void
 	 */
 	public function invited(): void {
-		$raw = isset( $_GET[ $this->key . '_invites' ] ) ? sanitize_text_field( wp_unslash( (string) $_GET[ $this->key . '_invites' ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only says what happened.
+		$raw = isset( $_GET[ $this->context . '_invites' ] ) ? sanitize_text_field( wp_unslash( (string) $_GET[ $this->context . '_invites' ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only says what happened.
 
 		if ( 1 !== preg_match( '/^(\d+)-(\d+)-(\d+)$/', $raw, $n ) || 'users' !== ( get_current_screen()->id ?? '' ) ) {
 			return;
