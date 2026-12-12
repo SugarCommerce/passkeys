@@ -69,6 +69,17 @@
 	margin: 12px 0 0;
 }
 
+/* The invite page: one full-width button under the greeting. */
+.login .sc-passkeys-invite .submit {
+	margin-top: 20px;
+}
+
+.login .sc-passkeys-invite__button {
+	float: none;
+	width: 100%;
+	justify-content: center;
+}
+
 /* Profile: laid out as Application Passwords is, above it. */
 :where( .sc-passkeys-profile__add ) {
 	margin: 0 0 36px;
