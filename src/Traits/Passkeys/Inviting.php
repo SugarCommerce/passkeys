@@ -59,7 +59,8 @@ trait Inviting {
 			array(
 				'action' => $this->context . '_invite',
 				'login'  => rawurlencode( $user->user_login ),
-				'key'    => $key,
+				// Not `key`: wp-login.php takes any link with one for a password reset.
+				'token'  => $key,
 			),
 			wp_login_url()
 		);

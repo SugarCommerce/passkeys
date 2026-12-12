@@ -18,7 +18,7 @@ use WP_User;
 
 /**
  * On wp-login.php, as core's own "set your password" page is:
- * `wp-login.php?action={context}_invite&login=…&key=…`. One button makes
+ * `wp-login.php?action={context}_invite&login=…&token=…`. One button makes
  * the passkey on this device and signs the person in. A link that has
  * run out says so; a browser that cannot make passkeys says so.
  *
@@ -62,7 +62,7 @@ final class Invite {
 	public function page(): void {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- the key in the link is the check, as in core's reset link.
 		$login = isset( $_GET['login'] ) ? sanitize_user( rawurldecode( wp_unslash( (string) $_GET['login'] ) ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_user().
-		$key   = isset( $_GET['key'] ) ? preg_replace( '/[^A-Za-z0-9]/', '', wp_unslash( (string) $_GET['key'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only letters and digits kept.
+		$key   = isset( $_GET['token'] ) ? preg_replace( '/[^A-Za-z0-9]/', '', wp_unslash( (string) $_GET['token'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only letters and digits kept.
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		$user = $this->passkeys->invited( $login, (string) $key );
