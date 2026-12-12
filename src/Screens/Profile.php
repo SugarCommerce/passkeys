@@ -71,10 +71,20 @@ final class Profile {
 	 * @return void
 	 */
 	public function enqueue( string $hook_suffix ): void {
-		if ( ! in_array( $hook_suffix, array( 'profile.php', 'user-edit.php' ), true ) ) {
-			return;
+		if ( in_array( $hook_suffix, array( 'profile.php', 'user-edit.php' ), true ) ) {
+			$this->load();
 		}
+	}
 
+	/**
+	 * Load the script and styles now: for the section on a page of the
+	 * site's own, such as a shop's account page.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function load(): void {
 		Assets::enqueue_script( $this->context . '-passkeys-profile', __FILE__, 'js/profile.js', array( Scripts::client( $this->context ) ) );
 		Assets::enqueue_style( $this->context . '-passkeys', __FILE__, 'css/passkeys.css' );
 	}
@@ -91,6 +101,10 @@ final class Profile {
 	public function render( WP_User $user ): void {
 		if ( ! current_user_can( 'edit_user', $user->ID ) ) {
 			return;
+		}
+
+		if ( ! is_admin() ) {
+			$this->load();
 		}
 
 		$own    = get_current_user_id() === $user->ID;

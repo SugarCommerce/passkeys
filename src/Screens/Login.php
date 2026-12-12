@@ -94,27 +94,74 @@ final class Login {
 	}
 
 	/**
-	 * The button, under the password form's fields.
+	 * The button, under wp-login.php's form.
 	 *
 	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
 	public function render(): void {
+		$this->button( array( 'at_end' => true ) );
+	}
+
+	/**
+	 * Whether any form should offer a passkey now: someone has one, and
+	 * nobody is signed in.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return bool
+	 */
+	public function wanted(): bool {
+		/** This filter is documented in decide(). */
+		return ! is_user_logged_in() && (bool) apply_filters( $this->context . '_login_button', $this->passkeys->in_use() );
+	}
+
+	/**
+	 * The button for any login form: wp-login.php's, or a shop's. Placed
+	 * at the end of the form it is printed in, and loads what it needs.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array{username?: string, remember?: string, redirect?: string, fallback?: string, class?: string, at_end?: bool} $form
+	 *        The form's fields, as selectors within it: `username` (the box autofill offers passkeys
+	 *        in), `remember` (the checkbox) and `redirect` (a hidden field with where to go); `fallback`,
+	 *        where to go when that is empty (wp-admin by default); `class`, the button's classes;
+	 *        `at_end`, move it to the end of the form (for a hook that fires mid-form).
+	 *
+	 * @return void
+	 */
+	public function button( array $form = array() ): void {
+		$this->enqueue();
+
+		$form   = $form + array(
+			'username' => '#user_login',
+			'remember' => '#rememberme',
+			'redirect' => 'input[name="redirect_to"]',
+			'fallback' => '',
+			'class'    => 'button button-large',
+			'at_end'   => false,
+		);
 		$config = array(
-			'root'  => esc_url_raw( rest_url( $this->namespace . '/' ) ),
-			'words' => Scripts::words(),
+			'root'     => esc_url_raw( rest_url( $this->namespace . '/' ) ),
+			'words'    => Scripts::words(),
+			'username' => $form['username'],
+			'remember' => $form['remember'],
+			'redirect' => $form['redirect'],
+			'fallback' => esc_url_raw( $form['fallback'] ),
+			'atEnd'    => (bool) $form['at_end'],
 		);
 
 		printf(
 			'<div class="sc-passkeys-login" data-passkeys-login="%1$s" hidden>
 				<div class="sc-passkeys-login__or"><span>%2$s</span></div>
-				<button type="button" class="button button-large sc-passkeys-login__button">%3$s</button>
+				<button type="button" class="%4$s sc-passkeys-login__button">%3$s</button>
 				<div class="sc-passkeys-login__error notice notice-error" role="alert" hidden><p></p></div>
 			</div>',
 			esc_attr( (string) wp_json_encode( $config ) ),
 			esc_html__( 'or', 'sugarcommerce' ),
-			esc_html__( 'Sign in with a passkey', 'sugarcommerce' )
+			esc_html__( 'Sign in with a passkey', 'sugarcommerce' ),
+			esc_attr( $form['class'] )
 		);
 	}
 }

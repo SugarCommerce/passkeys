@@ -98,6 +98,11 @@ ends. The owner is emailed about each change (`notify`, and
 `{context}_security_email`). On a multisite network a role counts wherever
 the account has it, as a sign-in cookie from one site opens the others.
 
+`Integrations\Shops\Shops` puts the button on WooCommerce's and Easy Digital
+Downloads' login forms, and the Passkeys section under their account
+details (`{context}_shop_integrations` picks which). `Login::button()` takes
+any other form's fields.
+
 `Screens\UsersColumn` adds a "Sign-in" column to the Users list: Password,
 Password or passkey, or Passkey only, with how many -- counted in one
 query for the page (`Store::counts()`).

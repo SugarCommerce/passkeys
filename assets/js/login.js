@@ -1,7 +1,8 @@
 /**
  * The login form's passkey button and autofill.
  *
- * Reads its settings from `[data-passkeys-login]` (Screens\Login). Shown
+ * Reads its settings from `[data-passkeys-login]` (Screens\Login), on
+ * wp-login.php or a shop's form: which fields to read are in it. Shown
  * only where the browser can use passkeys. Where it can also offer them in
  * autofill, the username box is marked `webauthn` and a quiet request waits
  * for the person to pick one; the button asks outright, cancelling the
@@ -28,9 +29,10 @@
 	const label   = button.textContent;
 	let quiet     = null;
 
-	// login_form fires above "Remember me" and the submit button: the
-	// passkey belongs after them, as the other way in.
-	if ( form ) {
+	// wp-login.php's login_form fires above "Remember me" and the submit
+	// button: the passkey belongs after them, as the other way in. A shop's
+	// form prints it where it goes.
+	if ( form && config.atEnd ) {
 		form.append( box );
 	}
 
@@ -42,12 +44,12 @@
 	 * @returns {{ remember: boolean, redirectTo: string }}
 	 */
 	function formOptions() {
-		const remember = form && form.querySelector( '#rememberme' );
-		const redirect = form && form.querySelector( 'input[name="redirect_to"]' );
+		const remember = form && config.remember && form.querySelector( config.remember );
+		const redirect = form && config.redirect && form.querySelector( config.redirect );
 
 		return {
 			remember: !! ( remember && remember.checked ),
-			redirectTo: redirect ? redirect.value : '',
+			redirectTo: ( redirect && redirect.value ) || config.fallback || '',
 		};
 	}
 
@@ -92,7 +94,7 @@
 			return;
 		}
 
-		const username = form && form.querySelector( '#user_login' );
+		const username = form && config.username && form.querySelector( config.username );
 
 		if ( username && ! /\bwebauthn\b/.test( username.autocomplete ) ) {
 			username.autocomplete = ( username.autocomplete || 'username' ) + ' webauthn';

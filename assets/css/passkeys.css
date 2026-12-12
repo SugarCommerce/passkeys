@@ -7,6 +7,28 @@
  */
 
 /*
+ * Any login form -- a shop's on the front end -- gets the same layout,
+ * at :where() so the theme has the last word.
+ */
+:where( .sc-passkeys-login ) {
+	clear: both;
+	margin-top: 1.5em;
+}
+
+:where( .sc-passkeys-login__or ) {
+	display: flex;
+	align-items: center;
+	gap: 1em;
+	margin: 0 0 1em;
+	opacity: 0.75;
+	font-size: 0.875em;
+}
+
+:where( .sc-passkeys-login__error ) {
+	margin: 0.75em 0 0;
+}
+
+/*
  * Login: an "or" divider, then a full-width button under the form. Under
  * `.login`, because core's login sheet resets every element there
  * (`.login * { margin: 0; padding: 0 }`) and a :where() rule loses to it.
@@ -33,7 +55,8 @@
 :where( .sc-passkeys-login__or )::after {
 	content: "";
 	flex: 1;
-	border-top: 1px solid #dcdcde;
+	border-top: 1px solid currentcolor;
+	opacity: 0.3;
 }
 
 :where( .sc-passkeys-login__button ) {
