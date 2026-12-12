@@ -1,0 +1,79 @@
+/**
+ * Passkeys on the login form and the profile screen.
+ *
+ * Only what the markup needs to work and sit right next to core's own
+ * styles, at :where() specificity so a theme or plugin overrides any of
+ * it without a fight.
+ */
+
+/* Login: an "or" divider, then a full-width button under the form. */
+:where( .sc-passkeys-login ) {
+	clear: both;
+	padding-top: 16px;
+}
+
+:where( .sc-passkeys-login[hidden] ) {
+	display: none;
+}
+
+:where( .sc-passkeys-login__or ) {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin: 0 0 16px;
+	color: #646970;
+	font-size: 13px;
+}
+
+:where( .sc-passkeys-login__or )::before,
+:where( .sc-passkeys-login__or )::after {
+	content: "";
+	flex: 1;
+	border-top: 1px solid #dcdcde;
+}
+
+:where( .sc-passkeys-login__button ) {
+	width: 100%;
+	justify-content: center;
+}
+
+:where( .sc-passkeys-login__error ) {
+	margin: 12px 0 0;
+}
+
+/* Profile: the add row, and a narrow actions column. */
+:where( .sc-passkeys-profile__add ) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 16px;
+}
+
+:where( .sc-passkeys-profile__add[hidden] ) {
+	display: none;
+}
+
+:where( .sc-passkeys-profile__add label ) {
+	font-weight: 600;
+}
+
+:where( .sc-passkeys-profile__add input ) {
+	width: 20em;
+	max-width: 100%;
+}
+
+:where( .sc-passkeys-profile__list ) {
+	max-width: 1200px;
+}
+
+:where( .sc-passkeys-profile__actions ) {
+	width: 12em;
+	text-align: right;
+}
+
+:where( .sc-passkeys-profile__notice .notice ) {
+	margin: 0 0 16px;
+	max-width: 1200px;
+	box-sizing: border-box;
+}

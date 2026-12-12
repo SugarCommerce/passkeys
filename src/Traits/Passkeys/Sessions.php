@@ -1,0 +1,140 @@
+<?php
+/**
+ * Sessions a passkey makes and ends.
+ *
+ * @package   SugarCommerce\Passkeys
+ * @copyright Copyright (c) 2026, ArrayPress Limited
+ * @license   GPL-2.0-or-later
+ * @since     1.0.0
+ */
+
+declare( strict_types=1 );
+
+namespace SugarCommerce\Passkeys\Traits\Passkeys;
+
+use SugarCommerce\Passkeys\Models\SignIn;
+use WP_Error;
+use WP_Session_Tokens;
+
+/**
+ * Signing in the way core does, marking the session with the passkey that
+ * made it, and asking how fresh the current session is.
+ *
+ * @since 1.0.0
+ */
+trait Sessions {
+
+	/**
+	 * Make the session: the auth cookie, the current user, and `wp_login`
+	 * -- so everything that listens for a sign-in hears this one.
+	 *
+	 * The session is marked with the passkey's row (`passkey` in its
+	 * information), so removing the passkey can end it.
+	 *
+	 * A verified passkey is two factors already, the device and the PIN or
+	 * face that unlocked it, so the Two Factor plugin is told this account
+	 * has no second step to ask for while `wp_login` runs. Without that it
+	 * would end the session it just heard about and ask for a code.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param SignIn $sign_in  From authenticate().
+	 * @param bool   $remember Keep the person signed in for two weeks rather than two days.
+	 *
+	 * @return void
+	 */
+	public function log_in( SignIn $sign_in, bool $remember = false ): void {
+		$user = $sign_in->user;
+		$mark = static fn( array $session ): array => $session + array( 'passkey' => $sign_in->passkey->id );
+		$skip = static fn(): array => array();
+
+		add_filter( 'attach_session_information', $mark );
+		wp_set_auth_cookie( $user->ID, $remember, is_ssl() );
+		remove_filter( 'attach_session_information', $mark );
+
+		wp_set_current_user( $user->ID );
+
+		if ( $sign_in->verified ) {
+			add_filter( 'two_factor_enabled_providers_for_user', $skip );
+		}
+
+		do_action( 'wp_login', $user->user_login, $user );
+
+		remove_filter( 'two_factor_enabled_providers_for_user', $skip );
+
+		do_action( $this->context . '_passkey_signed_in', $sign_in->passkey, $user );
+	}
+
+	/**
+	 * Whether the person signed in recently enough to add or remove a
+	 * passkey, as the `recent` setting asks.
+	 *
+	 * Asked of whoever is signed in: an administrator looking after
+	 * someone else's account is asked about their own session.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return WP_Error|null A refusal, or null.
+	 */
+	public function recently_signed_in(): ?WP_Error {
+		$window = (int) ( $this->settings['recent'] ?? 600 );
+
+		if ( $window <= 0 ) {
+			return null;
+		}
+
+		$me      = get_current_user_id();
+		$session = WP_Session_Tokens::get_instance( $me )->get( wp_get_session_token() );
+		$login   = (int) ( $session['login'] ?? 0 );
+
+		if ( 0 === $me || $login < time() - $window ) {
+			return $this->error(
+				'reauth',
+				__( 'For your security, please sign in again before changing your passkeys.', 'sugarcommerce' ),
+				401
+			);
+		}
+
+		return null;
+	}
+
+	/**
+	 * End an account's sessions that a passkey made, other than the
+	 * current one.
+	 *
+	 * Reads core's session store directly, as there is no other way to
+	 * find a session by what it holds. A site that swapped in another
+	 * store (`session_token_manager`) keeps its sessions until they expire.
+	 *
+	 * @param int $user_id The account.
+	 * @param int $id      The passkey's row.
+	 *
+	 * @return int How many.
+	 */
+	private function end_sessions( int $user_id, int $id ): int {
+		if ( 'WP_User_Meta_Session_Tokens' !== apply_filters( 'session_token_manager', 'WP_User_Meta_Session_Tokens' ) ) {
+			return 0;
+		}
+
+		$sessions = get_user_meta( $user_id, 'session_tokens', true );
+		$current  = get_current_user_id() === $user_id ? hash( 'sha256', wp_get_session_token() ) : '';
+		$ended    = 0;
+
+		if ( ! is_array( $sessions ) ) {
+			return 0;
+		}
+
+		foreach ( $sessions as $verifier => $session ) {
+			if ( $verifier !== $current && $id === ( $session['passkey'] ?? null ) ) {
+				unset( $sessions[ $verifier ] );
+				++$ended;
+			}
+		}
+
+		if ( $ended > 0 ) {
+			update_user_meta( $user_id, 'session_tokens', $sessions );
+		}
+
+		return $ended;
+	}
+}

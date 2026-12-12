@@ -1,0 +1,237 @@
+<?php
+/**
+ * The WordPress the engine calls, stubbed over globals a test can set and
+ * read:
+ *
+ *  - $GLOBALS['ts_hooks']       callbacks by hook, run by apply_filters and do_action;
+ *  - $GLOBALS['ts_actions']     every action fired, with its arguments;
+ *  - $GLOBALS['ts_transients']  transients;
+ *  - $GLOBALS['ts_meta']        user meta, by user and key;
+ *  - $GLOBALS['ts_users']       WP_User by ID;
+ *  - $GLOBALS['ts_current']     the signed-in user's ID;
+ *  - $GLOBALS['ts_session']     the current session token's information (`login` time);
+ *  - $GLOBALS['ts_cookie']      what wp_set_auth_cookie was last handed.
+ *
+ * @package SugarCommerce\Passkeys
+ */
+
+declare( strict_types=1 );
+
+/**
+ * Forget everything a test may have left behind.
+ *
+ * @return void
+ */
+function ts_reset(): void {
+	$GLOBALS['ts_hooks']      = array();
+	$GLOBALS['ts_actions']    = array();
+	$GLOBALS['ts_transients'] = array();
+	$GLOBALS['ts_meta']       = array();
+	$GLOBALS['ts_users']      = array();
+	$GLOBALS['ts_current']    = 0;
+	$GLOBALS['ts_session']    = array();
+	$GLOBALS['ts_cookie']     = null;
+}
+
+/**
+ * Add an account and, optionally, sign it in now.
+ *
+ * @param int  $id        The ID.
+ * @param bool $signed_in Sign it in, with a session started this second.
+ *
+ * @return WP_User
+ */
+function ts_user( int $id, bool $signed_in = false ): WP_User {
+	$user                       = new WP_User( $id, 'user' . $id, 'User ' . $id );
+	$GLOBALS['ts_users'][ $id ] = $user;
+
+	if ( $signed_in ) {
+		$GLOBALS['ts_current'] = $id;
+		$GLOBALS['ts_session'] = array( 'login' => time() );
+	}
+
+	return $user;
+}
+
+/**
+ * The actions fired with a name.
+ *
+ * @param string $hook The hook.
+ *
+ * @return array<int, array<int, mixed>> Each firing's arguments.
+ */
+function ts_fired( string $hook ): array {
+	return array_values(
+		array_map(
+			static fn( array $fired ): array => $fired[1],
+			array_filter( $GLOBALS['ts_actions'], static fn( array $fired ): bool => $fired[0] === $hook )
+		)
+	);
+}
+
+ts_reset();
+
+class WP_Error {
+	public array $errors     = array();
+	public array $error_data = array();
+
+	public function __construct( $code = '', $message = '', $data = '' ) {
+		if ( '' !== $code ) {
+			$this->errors[ $code ][] = $message;
+
+			if ( '' !== $data ) {
+				$this->error_data[ $code ] = $data;
+			}
+		}
+	}
+
+	public function get_error_code() {
+		return array_key_first( $this->errors ) ?? '';
+	}
+
+	public function get_error_message() {
+		return $this->errors[ $this->get_error_code() ][0] ?? '';
+	}
+
+	public function get_error_data() {
+		return $this->error_data[ $this->get_error_code() ] ?? null;
+	}
+}
+
+class WP_User {
+	public function __construct( public int $ID = 0, public string $user_login = '', public string $display_name = '' ) {}
+}
+
+class WP_Session_Tokens {
+	public static function get_instance( $user_id ) {
+		return new self();
+	}
+
+	public function get( $token ) {
+		return '' === $token || array() === $GLOBALS['ts_session'] ? null : $GLOBALS['ts_session'];
+	}
+}
+
+function is_wp_error( $thing ) {
+	return $thing instanceof WP_Error;
+}
+
+function add_filter( $hook, $callback, $priority = 10, $args = 1 ) {
+	$GLOBALS['ts_hooks'][ $hook ][] = $callback;
+
+	return true;
+}
+
+function add_action( $hook, $callback, $priority = 10, $args = 1 ) {
+	return add_filter( $hook, $callback, $priority, $args );
+}
+
+function remove_filter( $hook, $callback, $priority = 10 ) {
+	foreach ( $GLOBALS['ts_hooks'][ $hook ] ?? array() as $i => $added ) {
+		if ( $added === $callback ) {
+			unset( $GLOBALS['ts_hooks'][ $hook ][ $i ] );
+
+			return true;
+		}
+	}
+
+	return false;
+}
+
+function apply_filters( $hook, $value, ...$args ) {
+	foreach ( $GLOBALS['ts_hooks'][ $hook ] ?? array() as $callback ) {
+		$value = $callback( $value, ...$args );
+	}
+
+	return $value;
+}
+
+function do_action( $hook, ...$args ) {
+	$GLOBALS['ts_actions'][] = array( $hook, $args );
+
+	foreach ( $GLOBALS['ts_hooks'][ $hook ] ?? array() as $callback ) {
+		$callback( ...$args );
+	}
+}
+
+function esc_html( $text ) {
+	return htmlspecialchars( (string) $text, ENT_QUOTES );
+}
+
+function sanitize_text_field( $text ) {
+	return trim( preg_replace( '/[\r\n\t ]+/', ' ', strip_tags( (string) $text ) ) );
+}
+
+function wp_specialchars_decode( $text, $quotes = ENT_NOQUOTES ) {
+	return htmlspecialchars_decode( (string) $text, $quotes );
+}
+
+function home_url( $path = '' ) {
+	return 'https://example.com' . $path;
+}
+
+function get_bloginfo( $show = '' ) {
+	return 'Example';
+}
+
+function is_ssl() {
+	return true;
+}
+
+function set_transient( $name, $value, $expiration = 0 ) {
+	$GLOBALS['ts_transients'][ $name ] = $value;
+
+	return true;
+}
+
+function get_transient( $name ) {
+	return $GLOBALS['ts_transients'][ $name ] ?? false;
+}
+
+function delete_transient( $name ) {
+	$had = array_key_exists( $name, $GLOBALS['ts_transients'] );
+
+	unset( $GLOBALS['ts_transients'][ $name ] );
+
+	return $had;
+}
+
+function get_user_meta( $id, $key, $single = false ) {
+	return $GLOBALS['ts_meta'][ $id ][ $key ] ?? '';
+}
+
+function update_user_meta( $id, $key, $value ) {
+	$GLOBALS['ts_meta'][ $id ][ $key ] = $value;
+
+	return true;
+}
+
+function delete_user_meta( $id, $key ) {
+	unset( $GLOBALS['ts_meta'][ $id ][ $key ] );
+
+	return true;
+}
+
+function get_userdata( $id ) {
+	return $GLOBALS['ts_users'][ $id ] ?? false;
+}
+
+function get_current_user_id() {
+	return $GLOBALS['ts_current'];
+}
+
+function wp_get_session_token() {
+	return 0 === $GLOBALS['ts_current'] ? '' : 'token-' . $GLOBALS['ts_current'];
+}
+
+function wp_set_current_user( $id ) {
+	$GLOBALS['ts_current'] = $id;
+}
+
+function wp_set_auth_cookie( $user_id, $remember = false, $secure = '' ) {
+	$GLOBALS['ts_cookie'] = array(
+		'user'     => $user_id,
+		'remember' => $remember,
+		'session'  => apply_filters( 'attach_session_information', array(), $user_id ),
+	);
+}

@@ -2,8 +2,8 @@
 /**
  * PHPUnit bootstrap.
  *
- * A library, not a plugin. The verifier needs no WordPress; the few core
- * functions it calls for messages are stubbed here.
+ * A library, not a plugin. The verifier needs no WordPress; the engine's
+ * calls into core are stubbed in Support/wordpress.php.
  *
  * @package SugarCommerce\Passkeys
  */
@@ -15,6 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once dirname( __DIR__ ) . '/vendor/autoload.php';
+require_once __DIR__ . '/Support/wordpress.php';
 
 function __( $text, $domain = 'default' ) {
 	return $text;

@@ -1,0 +1,154 @@
+<?php
+/**
+ * The engine: adding a passkey.
+ *
+ * @package SugarCommerce\Passkeys
+ */
+
+declare( strict_types=1 );
+
+namespace SugarCommerce\Passkeys\Tests\Engine;
+
+use PHPUnit\Framework\TestCase;
+use SugarCommerce\Passkeys\Models\Passkey;
+use SugarCommerce\Passkeys\Tests\Support\Authenticator;
+use WP_Error;
+
+/**
+ * Only the owner, only recently signed in, only with a challenge issued to
+ * them, only once.
+ */
+final class RegisteringTest extends TestCase {
+
+	use Engine;
+
+	public function test_the_owner_adds_a_passkey(): void {
+		$user    = ts_user( 1, true );
+		$passkey = $this->add( $user, new Authenticator(), 'MacBook' );
+
+		$this->assertInstanceOf( Passkey::class, $passkey );
+		$this->assertSame( 1, $passkey->user_id );
+		$this->assertSame( 'MacBook', $passkey->name );
+		$this->assertSame( array( $passkey ), $this->passkeys->for_user( 1 ) );
+		$this->assertCount( 1, ts_fired( 'test_passkey_registered' ) );
+	}
+
+	public function test_creation_options_name_the_account_and_exclude_its_passkeys(): void {
+		$user   = ts_user( 1, true );
+		$device = new Authenticator();
+		$this->add( $user, $device );
+
+		$options = $this->passkeys->creation_options( $user );
+
+		$this->assertSame( 'user1', $options['user']['name'] );
+		$this->assertSame( 'User 1', $options['user']['displayName'] );
+		$this->assertCount( 1, $options['excludeCredentials'] );
+	}
+
+	public function test_the_user_handle_is_random_and_kept(): void {
+		$user  = ts_user( 1, true );
+		$first = $this->passkeys->creation_options( $user )['user']['id'];
+
+		$this->assertSame( $first, $this->passkeys->creation_options( $user )['user']['id'] );
+		$this->assertSame( 86, strlen( $first ) );
+		$this->assertNotSame( $first, $this->passkeys->creation_options( ts_user( 2, true ) )['user']['id'] );
+	}
+
+	public function test_a_name_is_cleaned_and_cut(): void {
+		$passkey = $this->add( ts_user( 1, true ), new Authenticator(), "  <b>Work</b>\nlaptop " . str_repeat( 'x', 200 ) );
+
+		$this->assertStringStartsWith( 'Work laptop xxx', $passkey->name );
+		$this->assertSame( 100, mb_strlen( $passkey->name ) );
+	}
+
+	public function test_no_name_falls_back_to_passkey(): void {
+		$this->assertSame( 'Passkey', $this->add( ts_user( 1, true ), new Authenticator() )->name );
+	}
+
+	public function test_nobody_adds_a_passkey_to_someone_elses_account(): void {
+		$owner = ts_user( 1 );
+		ts_user( 2, true );
+
+		$this->assertError( 'test_passkey_not_owner', $this->passkeys->creation_options( $owner ) );
+	}
+
+	public function test_a_stale_session_must_sign_in_again(): void {
+		$user                  = ts_user( 1, true );
+		$GLOBALS['ts_session'] = array( 'login' => time() - 601 );
+
+		$this->assertError( 'test_passkey_reauth', $this->passkeys->creation_options( $user ) );
+	}
+
+	public function test_the_recent_check_can_be_turned_off(): void {
+		$user                  = ts_user( 1, true );
+		$GLOBALS['ts_session'] = array( 'login' => time() - 86400 );
+
+		$this->assertIsArray( $this->engine( array( 'recent' => 0 ) )->creation_options( $user ) );
+	}
+
+	public function test_the_same_passkey_twice_is_refused(): void {
+		$user   = ts_user( 1, true );
+		$device = new Authenticator();
+		$this->add( $user, $device );
+
+		$this->assertError( 'test_passkey_exists', $this->add( $user, $device ) );
+	}
+
+	public function test_a_challenge_is_spent_once(): void {
+		$user    = ts_user( 1, true );
+		$device  = new Authenticator();
+		$options = $this->passkeys->creation_options( $user );
+		$posted  = $device->register( 'example.com', 'https://example.com', $this->challenge( $options ), $this->handle( $options ) );
+
+		$this->assertInstanceOf( Passkey::class, $this->passkeys->register( $user, $posted ) );
+		$this->assertError( 'test_passkey_wrong_challenge', $this->passkeys->register( $user, $posted ) );
+	}
+
+	public function test_a_challenge_is_spent_even_when_verification_fails(): void {
+		$user    = ts_user( 1, true );
+		$device  = new Authenticator();
+		$options = $this->passkeys->creation_options( $user );
+		$bad     = $device->register( 'example.com', 'https://evil.example', $this->challenge( $options ), $this->handle( $options ), array( 'client' => array( 'origin' => 'https://evil.example' ) ) );
+
+		$this->assertError( 'test_passkey_wrong_origin', $this->passkeys->register( $user, $bad ) );
+		$this->assertSame( array(), $GLOBALS['ts_transients'] );
+	}
+
+	public function test_a_challenge_issued_to_another_account_is_refused(): void {
+		$other   = ts_user( 2, true );
+		$options = $this->passkeys->creation_options( $other );
+		$user    = ts_user( 1, true );
+		$posted  = ( new Authenticator() )->register( 'example.com', 'https://example.com', $this->challenge( $options ), $this->handle( $options ) );
+
+		$this->assertError( 'test_passkey_wrong_challenge', $this->passkeys->register( $user, $posted ) );
+	}
+
+	public function test_a_refusal_is_told_to_the_failed_hook(): void {
+		$user = ts_user( 1, true );
+		$this->add( $user, new Authenticator(), '', array( 'flags' => 0x01 ) );
+
+		$failed = ts_fired( 'test_passkey_failed' );
+
+		$this->assertCount( 1, $failed );
+		$this->assertSame( 'test_passkey_not_verified', $failed[0][0]->get_error_code() );
+		$this->assertSame( 'not_verified', $failed[0][1]->reason->value );
+	}
+
+	public function test_garbage_is_refused_not_thrown(): void {
+		$this->assertError( 'test_passkey_malformed', $this->passkeys->register( ts_user( 1, true ), '{"type":"public-key"}' ) );
+		$this->assertError( 'test_passkey_malformed', $this->passkeys->register( ts_user( 1, true ), 'not json' ) );
+	}
+
+	/**
+	 * Assert a WP_Error with a code.
+	 *
+	 * @param string $code  The code.
+	 * @param mixed  $thing What came back.
+	 *
+	 * @return void
+	 */
+	private function assertError( string $code, mixed $thing ): void {
+		$this->assertInstanceOf( WP_Error::class, $thing );
+		$this->assertSame( $code, $thing->get_error_code() );
+	}
+}

@@ -19,13 +19,13 @@ and authenticators.
 
 ## Features
 
-* Build the options a browser needs to create a passkey or sign in with one
-* Verify a new passkey and get back everything worth storing
-* Verify a sign-in, refuse a passkey used for the wrong account, and catch a copied security key from its counter
+* Add a "Sign in with a passkey" button and passkey autofill to the login form, leaving passwords working
+* Give every profile a Passkeys section to add, rename and remove them, laid out like Application Passwords
+* Verify each passkey to the WebAuthn specification, step by step, and refuse one used for the wrong account
 * Accept Apple, Google, Windows Hello, Android, password managers and security keys (ES256, EdDSA and RS256)
-* Sign in without a username, or use a passkey as a second step after a password
+* End the sessions a passkey signed in when it is removed, and ask for a recent sign-in before keys change
 * Name the device or password manager that made a passkey ("Apple Passwords", "YubiKey 5 Series")
-* Say why a passkey was refused, to a log in detail and to a person in plain words
+* Use a passkey as a second step after a password, and tell the Two Factor plugin a verified passkey is enough
 
 It does not verify attestation: it asks for none, as a site that lets anyone add
 any passkey should. If you need to accept only certified hardware, this is not
@@ -39,35 +39,44 @@ composer require sugarcommerce/passkeys
 
 ## Quick start
 
-Signing a customer in with whichever passkey their device offers:
+The engine, the REST routes the browser talks to, and the two screens:
+
+```php
+use SugarCommerce\Passkeys\Passkeys;
+use SugarCommerce\Passkeys\Rest\Routes;
+use SugarCommerce\Passkeys\Screens\Login;
+use SugarCommerce\Passkeys\Screens\Profile;
+
+$passkeys = new Passkeys( 'myplugin', new MyStore() );   // your table, implementing Store
+$passkeys->hooks();
+
+( new Routes( $passkeys, 'myplugin/v1' ) )->hooks();
+( new Login( 'myplugin', 'myplugin/v1' ) )->hooks();
+( new Profile( $passkeys, 'myplugin', 'myplugin/v1' ) )->hooks();
+
+add_action( 'myplugin_passkey_signed_in', function ( $passkey, WP_User $user ) {
+	// Record it: $passkey->name, $passkey->provider()...
+}, 10, 2 );
+```
+
+`Store` is the plugin's table: `find()` by credential ID (unique, on every
+sign-in), `for_user()`, `get()`, `add()`, `touch()`, `rename()`, `remove()` and
+`remove_for_user()`. `Stores\Memory` keeps passkeys in an array, for tests.
+
+## Without the screens
+
+The verifier works on its own, for a flow of your own:
 
 ```php
 use SugarCommerce\Passkeys\Ceremony\Authentication;
 use SugarCommerce\Passkeys\Ceremony\Expected;
-use SugarCommerce\Passkeys\Failure;
-use SugarCommerce\Passkeys\Options\RequestOptions;
 use SugarCommerce\Passkeys\Protocol\Credential;
-use SugarCommerce\Passkeys\RelyingParty;
 
-$site = RelyingParty::from_url( home_url(), get_bloginfo( 'name' ) );
-
-// 1. Send these to the browser; keep the challenge server-side, once only.
-$challenge = random_bytes( 32 );
-$options   = RequestOptions::build( $site, $challenge );
-
-// 2. Check what the browser posts back.
-try {
-	$credential = Credential::from_json( $posted_json );
-	$passkey    = $store->find( $credential->id );   // your table: StoredPasskey
-	$assertion  = Authentication::verify( $credential, new Expected( $site, $challenge ), $passkey );
-
-	$store->touch( $assertion );                      // new counter, backup state
-	wp_set_auth_cookie( $store->owner( $passkey ) );
-} catch ( Failure $failure ) {
-	error_log( $failure->getMessage() );
-	wp_send_json_error( $failure->reason->message(), 403 );
-}
+$assertion = Authentication::verify( Credential::from_json( $posted ), new Expected( $site, $challenge ), $stored );
 ```
+
+Every check throws a `Failure` naming its `Reason`; `$failure->reason->message()`
+is the sentence to show.
 
 ## Requirements
 
