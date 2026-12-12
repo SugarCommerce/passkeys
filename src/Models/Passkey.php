@@ -82,7 +82,7 @@ final readonly class Passkey {
 	 * @return string e.g. "Apple Passwords".
 	 */
 	public function provider(): string {
-		return Providers::name( $this->aaguid );
+		return Providers::describe( $this->aaguid, $this->transports, $this->backup_eligible );
 	}
 
 	/**

@@ -113,7 +113,7 @@ trait Registering {
 			aaguid: $new->aaguid,
 			backup_eligible: $new->backup_eligible,
 			backed_up: $new->backed_up,
-			name: $this->name( $name, $new->aaguid ),
+			name: $this->name( $name, Providers::describe( $new->aaguid, $new->transports, $new->backup_eligible ) ),
 			created_at: self::now(),
 		);
 
@@ -159,15 +159,15 @@ trait Registering {
 	 * A name to keep: the owner's, cleaned and cut, or the device's.
 	 *
 	 * @param string $name   As typed.
-	 * @param string $aaguid The authenticator model.
+	 * @param string $maker What made it (Providers::describe()), used when no name is given.
 	 *
 	 * @return string
 	 */
-	private function name( string $name, string $aaguid ): string {
+	private function name( string $name, string $maker ): string {
 		$name = trim( sanitize_text_field( $name ) );
 
 		if ( '' === $name ) {
-			$name = Providers::name( $aaguid );
+			$name = $maker;
 		}
 
 		if ( '' === $name ) {

@@ -36,6 +36,30 @@ final class Providers {
 	private static ?array $names = null;
 
 	/**
+	 * What made a passkey, as a person would say it: its AAGUID's name, or
+	 * "Security key" for a key that cannot sync and is reached over USB, NFC
+	 * or Bluetooth -- browsers blank a security key's AAGUID unless the site
+	 * asks for attestation, which this library does not.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string   $aaguid     The AAGUID, or ''.
+	 * @param string[] $transports How the browser reached it.
+	 * @param bool     $syncs      Whether it can sync (backup eligible).
+	 *
+	 * @return string '' when nothing says.
+	 */
+	public static function describe( string $aaguid, array $transports, bool $syncs ): string {
+		$name = self::name( $aaguid );
+
+		if ( '' === $name && ! $syncs && array() !== array_intersect( $transports, array( 'usb', 'nfc', 'ble' ) ) ) {
+			$name = __( 'Security key', 'sugarcommerce' );
+		}
+
+		return $name;
+	}
+
+	/**
 	 * The name for an AAGUID.
 	 *
 	 * @since 1.0.0

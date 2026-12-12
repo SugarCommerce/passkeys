@@ -94,5 +94,11 @@ final class RelyingPartyTest extends TestCase {
 	public function test_providers_are_named_from_the_list(): void {
 		$this->assertSame( 'Apple Passwords', Providers::name( 'FBFC3007-154E-4ECC-8C0B-6E020557D7BD' ) );
 		$this->assertSame( '', Providers::name( '00000000-0000-0000-0000-000000000000' ) );
+
+		// A security key's AAGUID is blanked without attestation: how it connects still says what it is.
+		$this->assertSame( 'Security key', Providers::describe( '', array( 'usb', 'nfc' ), false ) );
+		$this->assertSame( 'Apple Passwords', Providers::describe( 'fbfc3007-154e-4ecc-8c0b-6e020557d7bd', array( 'internal', 'hybrid' ), true ) );
+		$this->assertSame( '', Providers::describe( '', array( 'usb' ), true ), 'One that syncs is not a key on a keyring.' );
+		$this->assertSame( '', Providers::describe( '', array( 'internal' ), false ), 'A device\'s own is not a key either.' );
 	}
 }

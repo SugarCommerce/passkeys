@@ -79,7 +79,7 @@ trait Managing {
 			return $passkey;
 		}
 
-		$this->store->rename( $id, $this->name( $name, $passkey->aaguid ) );
+		$this->store->rename( $id, $this->name( $name, $passkey->provider() ) );
 
 		$renamed = $this->store->get( $id ) ?? $passkey;
 
