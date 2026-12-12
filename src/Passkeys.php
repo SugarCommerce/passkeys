@@ -242,6 +242,17 @@ final class Passkeys {
 	}
 
 	/**
+	 * The user-meta key an account's recovery codes are kept under.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string
+	 */
+	public function recovery_key(): string {
+		return $this->recovery->meta_key();
+	}
+
+	/**
 	 * A refusal.
 	 *
 	 * @param string $reason  The code's last part.
