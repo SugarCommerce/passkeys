@@ -181,7 +181,7 @@ final class Provider extends Two_Factor_Provider {
 				0 === $count
 					? __( 'Add a passkey first.', 'sugarcommerce' )
 					/* translators: %d: how many passkeys the account has. */
-					: sprintf( _n( 'Any of your %d passkey works.', 'Any of your %d passkeys works.', $count, 'sugarcommerce' ), $count )
+					: sprintf( _n( 'You have %d passkey, and it can be used for this step.', 'You have %d passkeys, and any of them can be used for this step.', $count, 'sugarcommerce' ), $count )
 			),
 			esc_html__( 'Manage passkeys', 'sugarcommerce' )
 		);
