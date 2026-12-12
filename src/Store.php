@@ -50,6 +50,18 @@ interface Store {
 	public function any(): bool;
 
 	/**
+	 * How many passkeys each of these accounts has, for a list of
+	 * accounts: one query for the page, not one an account.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int[] $user_ids The accounts.
+	 *
+	 * @return array<int, int> Account => how many; an account with none may be left out.
+	 */
+	public function counts( array $user_ids ): array;
+
+	/**
 	 * One passkey by its row.
 	 *
 	 * @since 1.0.0

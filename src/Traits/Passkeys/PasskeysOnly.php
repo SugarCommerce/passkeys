@@ -113,6 +113,34 @@ trait PasskeysOnly {
 	}
 
 	/**
+	 * Whether a password stops working for this account once it has a
+	 * passkey: the site's rule, or its own choice. For a list of accounts,
+	 * with the passkeys counted once for the page (Store::counts()).
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param WP_User $user The account.
+	 *
+	 * @return bool
+	 */
+	public function passkeys_only_once_added( WP_User $user ): bool {
+		return ! $this->override() && ( $this->required( $user ) || $this->chosen( $user ) );
+	}
+
+	/**
+	 * How many passkeys each account has (Store::counts()).
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int[] $user_ids The accounts.
+	 *
+	 * @return array<int, int>
+	 */
+	public function counts( array $user_ids ): array {
+		return $this->store->counts( $user_ids );
+	}
+
+	/**
 	 * Whether the account has chosen passkeys only, where it may.
 	 *
 	 * @since 1.0.0

@@ -61,6 +61,23 @@ final class Memory implements Store {
 
 	/**
 	 * {@inheritDoc}
+	 *
+	 * @since 1.0.0
+	 */
+	public function counts( array $user_ids ): array {
+		$counts = array();
+
+		foreach ( $this->rows as $passkey ) {
+			if ( in_array( $passkey->user_id, $user_ids, true ) ) {
+				$counts[ $passkey->user_id ] = ( $counts[ $passkey->user_id ] ?? 0 ) + 1;
+			}
+		}
+
+		return $counts;
+	}
+
+	/**
+	 * {@inheritDoc}
 	 */
 	public function get( int $id ): ?Passkey {
 		return $this->rows[ $id ] ?? null;

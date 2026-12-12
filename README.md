@@ -98,6 +98,10 @@ ends. The owner is emailed about each change (`notify`, and
 `{context}_security_email`). On a multisite network a role counts wherever
 the account has it, as a sign-in cookie from one site opens the others.
 
+`Screens\UsersColumn` adds a "Sign-in" column to the Users list: Password,
+Password or passkey, or Passkey only, with how many -- counted in one
+query for the page (`Store::counts()`).
+
 The profile also keeps the owner's password manager in step, with the
 WebAuthn signals: the name it shows (after an email or display name
 change), and which passkeys the site still accepts.

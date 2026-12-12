@@ -38,6 +38,16 @@ final class ManagingTest extends TestCase {
 		$this->assertCount( 1, $this->passkeys->for_user( 1 ) );
 	}
 
+	public function test_counts_passkeys_for_a_page_of_accounts(): void {
+		$this->add( ts_user( 1, true ), new Authenticator() );
+		$this->add( ts_user( 1, true ), new Authenticator() );
+
+		$counts = $this->passkeys->counts( array( 1, 2 ) );
+
+		$this->assertSame( 2, $counts[1] );
+		$this->assertSame( 0, $counts[2] ?? 0 );
+	}
+
 	public function test_remove(): void {
 		$user    = ts_user( 1, true );
 		$passkey = $this->add( $user, new Authenticator() );
