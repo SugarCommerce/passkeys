@@ -44,6 +44,12 @@ use WP_User;
 trait PasskeysOnly {
 
 	/**
+	 * The account an application password has just opened, until the next
+	 * password check takes it.
+	 */
+	private int $application_password = 0;
+
+	/**
 	 * Hook the guards.
 	 *
 	 * @return void
@@ -52,6 +58,21 @@ trait PasskeysOnly {
 		// After core's own checks (20), so their answer is in hand.
 		add_filter( 'authenticate', array( $this, 'authenticate_password' ), 30, 3 );
 		add_filter( 'allow_password_reset', array( $this, 'allow_password_reset' ), 10, 2 );
+		add_action( 'application_password_did_authenticate', array( $this, 'application_password_used' ) );
+	}
+
+	/**
+	 * Note the account an application password opened, for the check that
+	 * follows in the same `authenticate` run.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param WP_User $user The account.
+	 *
+	 * @return void
+	 */
+	public function application_password_used( mixed $user ): void {
+		$this->application_password = $user instanceof WP_User ? $user->ID : 0;
 	}
 
 	/**
@@ -269,7 +290,11 @@ trait PasskeysOnly {
 		}
 
 		// An application password: software, which cannot use a passkey.
-		if ( $user instanceof WP_User && did_action( 'application_password_did_authenticate' ) ) {
+		// Taken once, so a password tried later in the same request is checked.
+		$application_password       = $this->application_password;
+		$this->application_password = 0;
+
+		if ( $user instanceof WP_User && $user->ID === $application_password ) {
 			return $user;
 		}
 
