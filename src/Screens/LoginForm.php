@@ -16,9 +16,9 @@ namespace SugarCommerce\Passkeys\Screens;
 use SugarCommerce\Passkeys\Passkeys;
 
 /**
- * For a visitor, the username and password form posting to wp-login.php
- * with the passkey button under it (login/form.php), or the passkey button
- * alone; for someone signed in, who they are and a way out
+ * For a visitor, core's wp_login_form() -- so whatever extends it works
+ * here too -- with the passkey button under it, or the passkey button
+ * alone (login/form.php wraps either); for someone signed in, who they are and a way out
  * (login/signed-in.php). A visitor comes back to the page they signed in
  * from, or to `redirect`.
  *
@@ -86,34 +86,48 @@ final class LoginForm {
 
 		$id       = $this->context . '-login-' . ( ++self::$drawn );
 		$password = (bool) $args['password'];
-		$button   = '';
+		$show     = $preview || $this->passkeys->in_use();
 
-		if ( $preview || $this->passkeys->in_use() ) {
-			$button = $this->login->button_html(
+		if ( $password ) {
+			// Core's own form, so everything that extends it -- a CAPTCHA,
+			// login_form_defaults -- works here too; the button joins it
+			// through login_form_bottom (Login::core_form()).
+			$form = wp_login_form(
 				array(
-					'username' => '#' . $id . '-user',
-					'remember' => '#' . $id . '-remember',
-					'redirect' => 'input[name="redirect_to"]',
+					'echo'                   => false,
+					'redirect'               => $redirect,
+					'form_id'                => $id,
+					'id_username'            => $id . '-user',
+					'id_password'            => $id . '-pass',
+					'id_remember'            => $id . '-remember',
+					'id_submit'              => $id . '-submit',
+					'required_username'      => true,
+					'required_password'      => true,
+					$this->context . '_passkey' => array(
+						'show'  => $show,
+						'shown' => $preview,
+					),
+				)
+			);
+		} elseif ( $show ) {
+			$form = $this->login->button_html(
+				array(
 					'fallback' => $redirect,
 					'class'    => 'wp-element-button',
-					'divider'  => $password,
+					'divider'  => false,
 					'shown'    => $preview,
 				)
 			);
-		}
-
-		if ( ! $password && '' === $button ) {
+		} else {
 			return '';
 		}
 
 		return $loader->html(
 			'login/form',
 			array(
-				'id'       => $id,
 				'password' => $password,
-				'action'   => site_url( 'wp-login.php', 'login_post' ),
+				'form'     => (string) $form,
 				'redirect' => $redirect,
-				'button'   => $button,
 			)
 		);
 	}

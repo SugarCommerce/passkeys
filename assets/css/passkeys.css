@@ -158,15 +158,15 @@
 }
 
 /* The Passkey Login block and shortcode: structure only, the theme's look. */
-:where( .sc-passkeys-form__field ) label {
+:where( .sc-passkeys-form ) :where( .login-username, .login-password ) label {
 	display: block;
 }
 
-:where( .sc-passkeys-form__field ) input {
+:where( .sc-passkeys-form ) :where( .login-username, .login-password ) input {
 	box-sizing: border-box;
 	width: 100%;
 }
 
-:where( .sc-passkeys-form .sc-passkeys-login__button, .sc-passkeys-form__submit button ) {
+:where( .sc-passkeys-form ) :where( .login-submit input[type="submit"], .sc-passkeys-login__button ) {
 	width: 100%;
 }

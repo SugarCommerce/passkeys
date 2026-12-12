@@ -54,6 +54,42 @@ final class Login {
 	public function hooks(): void {
 		add_action( 'login_init', array( $this, 'decide' ) );
 		add_action( 'init', array( $this, 'register_style' ), 5 );
+		add_filter( 'login_form_bottom', array( $this, 'core_form' ), 10, 2 );
+	}
+
+	/**
+	 * The button under every wp_login_form(): core's Login/out block, a
+	 * theme's login page, any plugin drawing the standard form. Once anyone
+	 * has a passkey and while nobody is signed in -- or as the form's
+	 * caller says, in `{context}_passkey` (`show`, `shown`), which the
+	 * Passkey Login block passes for the editor's preview.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string               $bottom What other plugins put at the form's end.
+	 * @param array<string, mixed> $args   wp_login_form()'s arguments.
+	 *
+	 * @return string
+	 */
+	public function core_form( mixed $bottom, mixed $args ): string {
+		$bottom = (string) $bottom;
+		$args   = (array) $args;
+		$asked  = (array) ( $args[ $this->context . '_passkey' ] ?? array() );
+
+		if ( ! ( $asked['show'] ?? $this->wanted() ) ) {
+			return $bottom;
+		}
+
+		return $bottom . $this->button_html(
+			array(
+				'username' => '#' . (string) ( $args['id_username'] ?? 'user_login' ),
+				'remember' => '#' . (string) ( $args['id_remember'] ?? 'rememberme' ),
+				'redirect' => 'input[name="redirect_to"]',
+				'fallback' => (string) ( $args['redirect'] ?? '' ),
+				'class'    => 'button wp-element-button',
+				'shown'    => (bool) ( $asked['shown'] ?? false ),
+			)
+		);
 	}
 
 	/**

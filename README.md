@@ -120,9 +120,11 @@ change), and which passkeys the site still accepts.
 
 ## A login form on the front end
 
-`Screens\LoginForm` draws a username and password form posting to
-wp-login.php with the passkey button under it, or the button alone, and
-for someone signed in who they are and a way out. A plugin wires it to a
+`Screens\Login` adds the passkey button to every `wp_login_form()` --
+core's Login/out block, a theme's login page -- through `login_form_bottom`.
+`Screens\LoginForm` is core's form with that button, or the button alone,
+and for someone signed in who they are and a way out; whatever extends
+core's form (a CAPTCHA, `login_form_defaults`) works in it too. A plugin wires it to a
 block, a shortcode and template functions:
 
 ```php
