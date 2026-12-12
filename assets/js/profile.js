@@ -389,7 +389,7 @@
 			return;
 		}
 
-		const rows = [ onlyPart(), codesPart( fresh ) ].filter( ( part ) => part.length ).map( row );
+		const rows = [ onlyPart(), codesPart( fresh ) ].filter( ( part ) => part.length ).map( settingRow );
 
 		block.append( el( 'table', { className: 'form-table', role: 'presentation' }, [ el( 'tbody', {}, rows ) ] ) );
 	}
@@ -401,7 +401,7 @@
 	 * @param {HTMLElement[]} part The heading, then what goes under it.
 	 * @returns {HTMLTableRowElement}
 	 */
-	function row( [ heading, ...rest ] ) {
+	function settingRow( [ heading, ...rest ] ) {
 		return el( 'tr', {}, [
 			el( 'th', { scope: 'row', textContent: heading.textContent } ),
 			el( 'td', {}, rest ),
