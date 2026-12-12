@@ -64,7 +64,7 @@ trait Notifying {
 	 * @return void
 	 */
 	private function tell( mixed $user, string $change, ?Passkey $passkey = null, int $left = 0 ): void {
-		if ( ! $this->setting_on( 'notify', true ) || ! $user instanceof WP_User || '' === $user->user_email ) {
+		if ( ! $user instanceof WP_User || '' === $user->user_email || ! $this->setting_on( 'notify', true, $user, $change ) ) {
 			return;
 		}
 
@@ -141,7 +141,7 @@ trait Notifying {
 	private function tell_admin( mixed $user, string $change, ?Passkey $passkey ): void {
 		$admin = (string) get_option( 'admin_email' );
 
-		if ( ! $this->setting_on( 'notify_admin', false ) || ! $user instanceof WP_User || null === $passkey || '' === $admin || strtolower( $admin ) === strtolower( $user->user_email ) ) {
+		if ( ! $user instanceof WP_User || ! $this->setting_on( 'notify_admin', false, $user, $change ) || null === $passkey || '' === $admin || strtolower( $admin ) === strtolower( $user->user_email ) ) {
 			return;
 		}
 
@@ -193,16 +193,19 @@ trait Notifying {
 	}
 
 	/**
-	 * A yes-or-no setting: a bool, or a callable answering one, asked now.
+	 * A yes-or-no setting: a bool, or a callable answering one, asked now
+	 * with the account and the change (`registered`, `removed`, ...).
 	 *
-	 * @param string $key     The setting.
-	 * @param bool   $default When it is not set.
+	 * @param string  $key     The setting.
+	 * @param bool    $default When it is not set.
+	 * @param WP_User $user    Whose account changed.
+	 * @param string  $change  What changed.
 	 *
 	 * @return bool
 	 */
-	private function setting_on( string $key, bool $default ): bool {
+	private function setting_on( string $key, bool $default, WP_User $user, string $change ): bool {
 		$value = $this->settings[ $key ] ?? $default;
 
-		return (bool) ( is_callable( $value ) ? $value() : $value );
+		return (bool) ( is_callable( $value ) ? $value( $user, $change ) : $value );
 	}
 }
