@@ -193,11 +193,26 @@
 					throw fromBrowser( error, words );
 				}
 
-				return request( 'POST', 'sign-in', {
-					credential: credential.toJSON(),
-					remember: !! options.remember,
-					redirect_to: options.redirectTo || '',
-				} );
+				try {
+					return await request( 'POST', 'sign-in', {
+						credential: credential.toJSON(),
+						remember: !! options.remember,
+						redirect_to: options.redirectTo || '',
+					} );
+				} catch ( error ) {
+					// A passkey this site no longer knows -- removed here, or the
+					// site's data reset -- is still offered by the password
+					// manager. Tell it to let go, where the browser can (WebAuthn
+					// Level 3); nothing is sent anywhere, and it is only a hint.
+					if ( error.code && error.code.endsWith( '_passkey_wrong_credential' ) ) {
+						PublicKeyCredential.signalUnknownCredential?.( {
+							rpId: publicKey.rpId || location.hostname,
+							credentialId: credential.id,
+						} ).catch( () => {} );
+					}
+
+					throw error;
+				}
 			},
 
 			/**

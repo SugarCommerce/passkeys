@@ -82,6 +82,7 @@ enum Reason: string {
 			self::NotVerified          => __( 'Your device did not confirm it was you. Try again and use your PIN, face or fingerprint when asked.', 'sugarcommerce' ),
 			self::UnsupportedAlgorithm => __( 'This device uses a kind of passkey this site does not support.', 'sugarcommerce' ),
 			self::Cloned               => __( 'This passkey looks like a copy of another and was refused. Sign in another way and remove it.', 'sugarcommerce' ),
+			self::WrongCredential      => __( 'This site does not recognise that passkey. It may have been removed: sign in another way, then add it again from your profile.', 'sugarcommerce' ),
 			self::WrongOrigin,
 			self::CrossOrigin,
 			self::WrongSite            => __( 'This passkey is for a different website.', 'sugarcommerce' ),
