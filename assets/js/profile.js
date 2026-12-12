@@ -89,9 +89,8 @@
 	 * @param {Error & { code?: string }} failure What was thrown.
 	 */
 	function failed( failure ) {
-		if ( failure.code !== 'cancelled' ) {
-			say( failure.message || words.generic, 'error', failure.code );
-		}
+		// Closing the prompt is a choice, said quietly; anything else is an error.
+		say( failure.message || words.generic, failure.code === 'cancelled' ? 'info' : 'error', failure.code );
 	}
 
 	/**
@@ -401,6 +400,7 @@
 	if ( adder ) {
 		if ( api.supported() ) {
 			adder.hidden = false;
+			client.prepare();
 
 			addBtn.addEventListener( 'click', async () => {
 				addBtn.disabled = true;
@@ -410,6 +410,7 @@
 
 				nameBox.value   = '';
 				addBtn.disabled = false;
+				client.prepare();
 			} );
 
 			nameBox.addEventListener( 'keydown', ( event ) => {

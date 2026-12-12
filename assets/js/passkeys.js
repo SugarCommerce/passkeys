@@ -27,6 +27,8 @@
 		exists: 'This device already has a passkey for your account.',
 		browser: 'The browser could not use a passkey. Please try again.',
 		generic: 'Something went wrong. Please try again.',
+		blocked: 'Your browser did not show a passkey prompt.',
+		cancelled: 'No passkey was used.',
 	};
 
 	/**
@@ -72,22 +74,41 @@
 	}
 
 	/**
-	 * A browser exception as a PasskeyError.
+	 * A refusal faster than this, in milliseconds, came from the browser, not a person.
+	 */
+	const QUICK = 1000;
+
+	/**
+	 * How long fetched creation options are used for, in milliseconds: well
+	 * inside the challenge's ten minutes.
+	 */
+	const FRESH = 4 * 60 * 1000;
+
+	/**
+	 * Turn what the browser threw into a PasskeyError.
 	 *
-	 * @param {unknown}                error What navigator.credentials threw.
-	 * @param {Record<string, string>} words The sentences to use.
+	 * @param {Error}  error     What the browser threw.
+	 * @param {object} words     The sentences.
+	 * @param {number} [started] performance.now() when the prompt was asked for.
 	 * @returns {PasskeyError}
 	 */
-	function fromBrowser( error, words ) {
+	function fromBrowser( error, words, started = 0 ) {
 		if ( error instanceof PasskeyError ) {
 			return error;
 		}
 
 		const name = error && error.name;
 
-		// The person closed the prompt, or it timed out: not an error to show.
+		// Refused before a person could have answered: no prompt was shown. A
+		// certificate the browser does not trust, a prompt the browser would not
+		// open without a fresh click, or a password manager that declined.
+		if ( name === 'NotAllowedError' && started && performance.now() - started < QUICK ) {
+			return new PasskeyError( 'blocked', words.blocked );
+		}
+
+		// The person closed the prompt, or it timed out.
 		if ( name === 'NotAllowedError' || name === 'AbortError' ) {
-			return new PasskeyError( 'cancelled', '' );
+			return new PasskeyError( 'cancelled', words.cancelled );
 		}
 
 		if ( name === 'InvalidStateError' ) {
@@ -106,6 +127,7 @@
 	function client( config ) {
 		const root  = config.root.replace( /\/?$/, '/' );
 		const words = Object.assign( {}, DEFAULT_WORDS, config.words || {} );
+		let prepared = null;
 
 		/**
 		 * One request.
@@ -154,18 +176,42 @@
 					throw new PasskeyError( 'unsupported', words.unsupported );
 				}
 
-				const options = await request( 'POST', 'passkeys/options' );
+				// Options fetched ahead (prepare()) let the prompt open straight from
+				// the click: Safari will not open one once a request has come between.
+				const ready   = prepared && performance.now() - prepared.at < FRESH ? await prepared.options : null;
+				const options = ready ?? await request( 'POST', 'passkeys/options' );
+				const started = performance.now();
 				let credential;
+
+				prepared = null;
 
 				try {
 					credential = await navigator.credentials.create( {
 						publicKey: PublicKeyCredential.parseCreationOptionsFromJSON( options ),
 					} );
 				} catch ( error ) {
-					throw fromBrowser( error, words );
+					throw fromBrowser( error, words, started );
 				}
 
 				return request( 'POST', 'passkeys', { credential: credential.toJSON(), name } );
+			},
+
+			/**
+			 * Fetch the options for adding a passkey ahead of the click, so the
+			 * browser's prompt opens from the click itself.
+			 *
+			 * @returns {Promise<void>}
+			 */
+			async prepare() {
+				if ( ! supported() ) {
+					return;
+				}
+
+				// Kept as a promise, so a click before it lands waits for it, not a second request.
+				const options = request( 'POST', 'passkeys/options' ).catch( () => null ); // On failure add() fetches them, and says why.
+
+				prepared = { options, at: performance.now() };
+				await options;
 			},
 
 			/**
@@ -183,6 +229,9 @@
 				const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON( await request( 'POST', 'sign-in/options' ) );
 				let credential;
 
+				// Autofill waits for the person by design, so only a button press is timed.
+				const started = options.autofill ? 0 : performance.now();
+
 				try {
 					credential = await navigator.credentials.get( {
 						publicKey,
@@ -190,7 +239,7 @@
 						signal: options.signal,
 					} );
 				} catch ( error ) {
-					throw fromBrowser( error, words );
+					throw fromBrowser( error, words, started );
 				}
 
 				try {
