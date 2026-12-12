@@ -53,6 +53,7 @@ use WP_Error;
  *  - `passwords` `[ 'mode' => 'allowed'|'personal'|'roles', 'roles' => string[] ]`, or a callable returning it --
  *    whether passwords may be turned off, and for which roles they must be (PasskeysOnly);
  *  - `allow_passwords` bool, or a callable -- every password rule off, for an owner locked out.
+ *  - `admin_lockout` a callable given ( WP_User ) answering what the only administrator, who lost every passkey and code, can do -- in the email sent in place of a reset link; everyone else is told to ask an administrator.
  *  - `invite_days` how long a passkey invite works (Inviting), 3 by default.
  *  - `invite_new_users` `required` (default: passkey-only roles), `all` or `none` -- new-user emails sent as invites.
  *  - `notify_admin` true, or a callable given ( WP_User, string $change ), to email the site admin when anyone adds or removes a passkey (Notifying).

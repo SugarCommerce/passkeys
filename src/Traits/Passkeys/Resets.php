@@ -88,6 +88,52 @@ trait Resets {
 	}
 
 	/**
+	 * What someone who lost every passkey and code can do: ask an
+	 * administrator -- or, for the only one who manages users, with nobody
+	 * to ask, what the `admin_lockout` setting says (the plugin's own way
+	 * back in, a wp-config.php line, say).
+	 *
+	 * @param WP_User $user The account.
+	 *
+	 * @return string
+	 */
+	private function lockout_help( WP_User $user ): string {
+		$admin = $this->settings['admin_lockout'] ?? null;
+		$words = is_callable( $admin ) && self::only_admin( $user ) ? (string) $admin( $user ) : '';
+
+		return '' !== $words ? $words : __( 'Lost your passkeys and your recovery codes? Ask a site administrator for help.', 'sugarcommerce' );
+	}
+
+	/**
+	 * Whether the account manages users and nobody else does: no other
+	 * account here can edit users, nor another network super admin.
+	 *
+	 * @param WP_User $user The account.
+	 *
+	 * @return bool
+	 */
+	private static function only_admin( WP_User $user ): bool {
+		if ( ! user_can( $user, 'edit_users' ) ) {
+			return false;
+		}
+
+		if ( is_multisite() && array() !== array_diff( get_super_admins(), array( $user->user_login ) ) ) {
+			return false;
+		}
+
+		$others = get_users(
+			array(
+				'capability' => 'edit_users',
+				'exclude'    => array( $user->ID ),
+				'number'     => 1,
+				'fields'     => 'ID',
+			)
+		);
+
+		return array() === $others;
+	}
+
+	/**
 	 * Email the owner of an account a password no longer opens, who asked
 	 * (or someone did) for a reset link.
 	 *
@@ -107,7 +153,7 @@ trait Resets {
 				/* translators: 1: the site's name, 2: the account's username. */
 				sprintf( __( 'Someone asked to reset the password for your account on %1$s (%2$s).', 'sugarcommerce' ), $site, $user->user_login ),
 				__( 'Your account signs in with a passkey, so it has no password to reset. Sign in with your passkey, or type one of your recovery codes in the password box.', 'sugarcommerce' ),
-				__( 'Lost your passkeys and your recovery codes? Ask a site administrator for help.', 'sugarcommerce' ),
+				$this->lockout_help( $user ),
 				__( 'If you did not ask for this, you can ignore this email: nothing has changed.', 'sugarcommerce' ),
 				wp_login_url(),
 			)
