@@ -120,6 +120,6 @@ final class Der {
 	 * @return string
 	 */
 	private static function pem( string $der ): string {
-		return "-----BEGIN PUBLIC KEY-----\n" . chunk_split( base64_encode( $der ), 64, "\n" ) . "-----END PUBLIC KEY-----\n";
+		return "-----BEGIN PUBLIC KEY-----\n" . chunk_split( sodium_bin2base64( $der, SODIUM_BASE64_VARIANT_ORIGINAL ), 64, "\n" ) . "-----END PUBLIC KEY-----\n";
 	}
 }
