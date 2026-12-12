@@ -103,6 +103,15 @@ final class SigningInTest extends TestCase {
 		$this->assertError( 'test_passkey_wrong_challenge', $this->passkeys->authenticate( $posted ) );
 	}
 
+	public function test_a_site_without_https_refuses_every_ceremony_plainly(): void {
+		$engine = $this->engine( array( 'site' => static fn() => \SugarCommerce\Passkeys\RelyingParty::from_url( 'http://example.com', 'Example' ) ) );
+
+		$this->assertFalse( $engine->available() );
+		$this->assertError( 'test_passkey_insecure', $engine->request_options() );
+		$this->assertError( 'test_passkey_insecure', $engine->authenticate( array() ) );
+		$this->assertError( 'test_passkey_insecure', $engine->creation_options( ts_user( 1, true ) ) );
+	}
+
 	public function test_the_limit_refuses_before_any_work(): void {
 		$engine = $this->engine( array( 'limit' => static fn( string $action ): WP_Error => new WP_Error( 'too_many', $action ) ) );
 

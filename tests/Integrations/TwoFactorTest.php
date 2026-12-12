@@ -92,6 +92,16 @@ final class TwoFactorTest extends TestCase {
 		$this->assertFalse( $this->provider()->is_available_for_user( ts_user( 2 ) ) );
 	}
 
+	public function test_it_stands_down_where_passkeys_cannot_work(): void {
+		$this->registered( 1 );
+		$this->assertTrue( $this->provider()->is_available_for_user( ts_user( 1 ) ) );
+
+		// The same passkeys, on a site that has moved off HTTPS.
+		$this->passkeys = new \SugarCommerce\Passkeys\Passkeys( 'test', $this->passkeys->store(), array( 'site' => static fn() => \SugarCommerce\Passkeys\RelyingParty::from_url( 'http://example.com', 'Example' ) ) );
+
+		$this->assertFalse( $this->provider()->is_available_for_user( ts_user( 1 ) ) );
+	}
+
 	public function test_the_accounts_passkey_passes_without_verifying_the_person(): void {
 		$device = $this->registered( 1 );
 		$this->post( $device, 1, array( 'flags' => Data::USER_PRESENT ) );

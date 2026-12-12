@@ -97,7 +97,12 @@ final class Provider extends Two_Factor_Provider {
 	 * @param WP_User $user The account.
 	 */
 	public function is_available_for_user( $user ) {
-		return null !== self::$passkeys && $user instanceof WP_User && array() !== self::$passkeys->for_user( $user->ID );
+		// Never offered where passkeys cannot work: an account whose only
+		// second step is a passkey would be shut out of a site moved off HTTPS.
+		return null !== self::$passkeys
+			&& $user instanceof WP_User
+			&& self::$passkeys->available()
+			&& array() !== self::$passkeys->for_user( $user->ID );
 	}
 
 	/**

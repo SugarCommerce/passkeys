@@ -142,6 +142,12 @@ trait Registering {
 	 * @return WP_Error|null A refusal, or null.
 	 */
 	private function may_add( WP_User $user ): ?WP_Error {
+		$unavailable = $this->unavailable();
+
+		if ( null !== $unavailable ) {
+			return $unavailable;
+		}
+
 		if ( 0 === $user->ID || get_current_user_id() !== $user->ID ) {
 			return $this->error( 'not_owner', __( 'Only the account holder can add a passkey, from their own device.', 'sugarcommerce' ), 403 );
 		}

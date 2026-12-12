@@ -15,6 +15,7 @@ namespace SugarCommerce\Passkeys;
 use SugarCommerce\Passkeys\Traits\Passkeys\Managing;
 use SugarCommerce\Passkeys\Traits\Passkeys\Registering;
 use SugarCommerce\Passkeys\Traits\Passkeys\Sessions;
+use InvalidArgumentException;
 use SugarCommerce\Passkeys\Traits\Passkeys\SigningIn;
 use WP_Error;
 
@@ -148,6 +149,26 @@ final class Passkeys {
 	}
 
 	/**
+	 * Whether passkeys can work here at all: the site is on HTTPS (or is
+	 * localhost), and its settings name a site its own address is on. When
+	 * not, every ceremony refuses with `{context}_passkey_insecure` rather
+	 * than failing in the browser, and the Two Factor step stands down.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return bool
+	 */
+	public function available(): bool {
+		try {
+			$this->site();
+
+			return true;
+		} catch ( InvalidArgumentException ) {
+			return false;
+		}
+	}
+
+	/**
 	 * The plugin's prefix, for a screen naming its scripts.
 	 *
 	 * @since 1.0.0
@@ -212,13 +233,28 @@ final class Passkeys {
 	}
 
 	/**
-	 * Ask the plugin's limit whether to go on.
+	 * The refusal when passkeys cannot work here, or null.
+	 *
+	 * @return WP_Error|null
+	 */
+	private function unavailable(): ?WP_Error {
+		return $this->available() ? null : $this->error( 'insecure', __( 'Passkeys need this site to use HTTPS.', 'sugarcommerce' ), 503 );
+	}
+
+	/**
+	 * Ask the plugin's limit whether to go on, once passkeys can work here.
 	 *
 	 * @param string $action `sign_in` or `options`.
 	 *
 	 * @return WP_Error|null A refusal, or null to go on.
 	 */
 	private function limited( string $action ): ?WP_Error {
+		$unavailable = $this->unavailable();
+
+		if ( null !== $unavailable ) {
+			return $unavailable;
+		}
+
 		$limit = $this->settings['limit'] ?? null;
 
 		return is_callable( $limit ) ? $limit( $action ) : null;
