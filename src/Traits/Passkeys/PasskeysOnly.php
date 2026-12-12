@@ -260,8 +260,11 @@ trait PasskeysOnly {
 	/**
 	 * Let an account's password work again: its own choice of passkeys
 	 * only, undone. Asks nobody -- for a caller that has already decided,
-	 * the command line say; passkeys_only() is the checked way. A role that
-	 * requires passkeys still does: see passwords_allowed() after.
+	 * the command line say; passkeys_only() is the checked way.
+	 *
+	 * Nothing happens for an account that never chose it. A role that
+	 * requires passkeys still does, so the owner is told only when the
+	 * password really works again.
 	 *
 	 * @since 1.0.0
 	 *
@@ -270,7 +273,9 @@ trait PasskeysOnly {
 	 * @return void
 	 */
 	public function allow_password( WP_User $user ): void {
-		delete_user_meta( $user->ID, $this->only_key() );
+		if ( ! delete_user_meta( $user->ID, $this->only_key() ) || ! $this->passwords_allowed( $user ) ) {
+			return;
+		}
 
 		do_action( $this->context . '_passkeys_only_changed', $user, false );
 	}
