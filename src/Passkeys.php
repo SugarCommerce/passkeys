@@ -25,6 +25,7 @@ use SugarCommerce\Passkeys\Traits\Passkeys\Registering;
 use SugarCommerce\Passkeys\Traits\Passkeys\Resets;
 use SugarCommerce\Passkeys\Traits\Passkeys\Sessions;
 use SugarCommerce\Passkeys\Traits\Passkeys\SigningIn;
+use SugarCommerce\Passkeys\Traits\Passkeys\StoppingPasswords;
 use WP_Error;
 
 /**
@@ -69,6 +70,7 @@ use WP_Error;
  *  - `_passkey_signed_in`   ( Passkey, WP_User ) -- after the session is made
  *  - `_passkey_failed`      ( WP_Error, Failure|null ) -- any refused registration or sign-in
  *  - `_passkey_barred`      filter ( WP_Error|null, WP_User ) -- keep an account out of a passkey sign-in, or let it in (SigningIn::barred())
+ *  - `_passkey_account_checks` filter ( string[], WP_User ) -- the `authenticate` handlers asked about an account's standing (AccountBlocks)
  *  - `_passkey_invitable`   filter ( bool, WP_User ) -- whether an account may be sent an invite (Inviting::invitable())
  *  - `_passkey_renamed`     ( Passkey, string $was )
  *  - `_passkey_removed`     ( Passkey )
@@ -86,6 +88,7 @@ final class Passkeys {
 	use Managing;
 	use Sessions;
 	use PasskeysOnly;
+	use StoppingPasswords;
 	use PasswordRule;
 	use Recovering;
 	use Resets;

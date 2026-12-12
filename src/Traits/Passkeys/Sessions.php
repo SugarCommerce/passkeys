@@ -53,6 +53,9 @@ trait Sessions {
 		);
 		$skip = static fn(): array => array();
 
+		// Before the session is made: a new password ends every earlier one.
+		$this->settle_password( $user );
+
 		add_filter( 'attach_session_information', $mark );
 		wp_set_auth_cookie( $user->ID, $remember, is_ssl() );
 		remove_filter( 'attach_session_information', $mark );

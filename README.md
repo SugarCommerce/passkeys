@@ -98,7 +98,10 @@ codes ask for that always, and for a passkey to stand behind them: a code
 works once the password does not, so a password alone must never have been
 enough to make one. When the password stops working it is replaced with a random one
 (`{context}_scramble_password`), any reset link dies and every other session
-ends. The owner is emailed about each change (`notify`, and
+ends: once, as the first passkey is added or the choice is made -- or, where
+that moment went unseen (a rule turned on for a role whose accounts had
+passkeys already, a role given to one), the next time the account signs in
+with a passkey or a recovery code. The owner is emailed about each change (`notify`, and
 `{context}_security_email`). On a multisite network a role counts wherever
 the account has it, as a sign-in cookie from one site opens the others.
 
@@ -118,7 +121,11 @@ about the account itself: a network's spam mark, core's `user_status`, and
 `wp_authenticate_user`, where plugins that approve, lock or suspend accounts
 answer. A recovery code and an invite ask the same. Not the whole
 `authenticate` filter, where captchas and other plugins' second steps answer
-for a form nobody filled in; `{context}_passkey_barred` has the last word.
+for a form nobody filled in: only the handlers there that read the account
+and nothing else, by name (`AccountBlocks`: Ultimate Member, WP-Members and
+All-In-One Security's, while each plugin has its own hooked; add to them
+with `{context}_passkey_account_checks`). `{context}_passkey_barred` has the
+last word.
 
 **The site's address.** By default the relying party is the domain the
 site's login and front end share, without a leading `www.` -- so passkeys

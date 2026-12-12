@@ -124,6 +124,50 @@ final class SigningInTest extends TestCase {
 	}
 
 	/**
+	 * A membership plugin that keeps its block on `authenticate` is asked
+	 * by name, and its own words are the refusal; a captcha hooked beside
+	 * it is not asked at all.
+	 *
+	 * @return void
+	 */
+	public function test_a_plugins_account_block_on_authenticate_keeps_a_passkey_out(): void {
+		$device = $this->registered( 1 );
+		$check  = 'SugarCommerce\\Passkeys\\Tests\\standing_check';
+
+		require_once dirname( __DIR__ ) . '/AccountBlocksTest.php';
+
+		$GLOBALS['wp_filter']['authenticate'] = (object) array(
+			'callbacks' => array(
+				1  => array(
+					array(
+						'function'      => static fn() => new WP_Error( 'captcha', 'Tick the box.' ),
+						'accepted_args' => 1,
+					),
+				),
+				50 => array(
+					array(
+						'function'      => $check,
+						'accepted_args' => 1,
+					),
+				),
+			),
+		);
+
+		try {
+			$this->assertInstanceOf( SignIn::class, $this->sign_in( $device ), 'Not named, not asked.' );
+
+			add_filter( 'test_passkey_account_checks', static fn( array $handlers ): array => array_merge( $handlers, array( $check ) ) );
+
+			$refused = $this->sign_in( $device );
+
+			$this->assertError( 'test_passkey_barred', $refused );
+			$this->assertSame( 'Your account has been disabled.', $refused->get_error_message() );
+		} finally {
+			unset( $GLOBALS['wp_filter'] );
+		}
+	}
+
+	/**
 	 * The site has the last word: it can let an account in, or keep one out.
 	 *
 	 * @return void

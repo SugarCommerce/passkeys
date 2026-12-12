@@ -81,8 +81,9 @@ trait PasskeysOnly {
 			delete_user_meta( $user->ID, $this->invite_key() );
 		}
 
-		if ( $user instanceof WP_User && ! $this->passwords_allowed( $user ) ) {
-			$this->passwords_stopped( $user->ID );
+		// Once: a second passkey added later changes nothing about the password.
+		if ( $user instanceof WP_User ) {
+			$this->settle_password( $user );
 		}
 	}
 
@@ -336,6 +337,9 @@ trait PasskeysOnly {
 				return $this->refused( $barred );
 			}
 
+			// Before the session is made: a new password ends every earlier one.
+			$this->settle_password( $account );
+
 			// The session it makes is a confirmed one: someone who lost every
 			// passkey can still remove them, and make new codes.
 			$confirm = static function ( mixed $session, mixed $user_id ) use ( $account, &$confirm ): mixed {
@@ -364,58 +368,6 @@ trait PasskeysOnly {
 		}
 
 		return $this->error( 'required', __( 'This account signs in with a passkey. Choose "Sign in with a passkey", or type one of your recovery codes in the password box.', 'sugarcommerce' ), 403 );
-	}
-
-	/**
-	 * Close what a password already opened, and the password itself.
-	 *
-	 * The password becomes a long random one nobody knows, so one that was
-	 * phished or reused elsewhere is worth nothing even if passwords are
-	 * turned back on: then it is set afresh through a reset link. Any reset
-	 * link still in an inbox dies with it, and every other signed-in session
-	 * ends (one made with a stolen password would otherwise outlive the
-	 * change). The session doing it stays: its cookie, which a new password
-	 * invalidates, is given again for the same session.
-	 *
-	 * @param int $user_id The account.
-	 *
-	 * @return void
-	 */
-	private function passwords_stopped( int $user_id ): void {
-		$mine     = get_current_user_id() === $user_id;
-		$token    = $mine ? wp_get_session_token() : '';
-		$sessions = \WP_Session_Tokens::get_instance( $user_id );
-		$session  = '' !== $token ? $sessions->get( $token ) : null;
-
-		/**
-		 * Filter whether the password is replaced with a random one when it
-		 * stops working.
-		 *
-		 * @param bool $scramble Yes, by default.
-		 * @param int  $user_id  The account.
-		 *
-		 * @since 1.0.0
-		 */
-		if ( apply_filters( $this->context . '_scramble_password', true, $user_id ) ) {
-			// Clears the reset key too, and fires core's own wp_set_password action.
-			wp_set_password( wp_generate_password( 64, true, true ), $user_id );
-		} else {
-			global $wpdb;
-
-			$wpdb->update( $wpdb->users, array( 'user_activation_key' => '' ), array( 'ID' => $user_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- core keeps the reset key here and has no function to clear it.
-			clean_user_cache( $user_id );
-		}
-
-		if ( is_array( $session ) ) {
-			$sessions->destroy_others( $token );
-
-			// A session kept for two weeks was a "Remember Me" one.
-			$remember = (int) ( $session['expiration'] ?? 0 ) - (int) ( $session['login'] ?? 0 ) > 2 * DAY_IN_SECONDS;
-
-			wp_set_auth_cookie( $user_id, $remember, is_ssl(), $token );
-		} else {
-			$sessions->destroy_all();
-		}
 	}
 
 	/**

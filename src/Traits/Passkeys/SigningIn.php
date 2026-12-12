@@ -12,6 +12,7 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\Passkeys\Traits\Passkeys;
 
+use SugarCommerce\Passkeys\AccountBlocks;
 use SugarCommerce\Passkeys\Ceremony\Authentication;
 use SugarCommerce\Passkeys\Ceremony\Expected;
 use SugarCommerce\Passkeys\Challenges;
@@ -168,6 +169,23 @@ trait SigningIn {
 		if ( ! is_wp_error( $verdict ) ) {
 			/** This filter is documented in wp-includes/user.php */
 			$verdict = apply_filters( 'wp_authenticate_user', $user, '' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's own hook, asked as core asks it.
+		}
+
+		if ( ! is_wp_error( $verdict ) ) {
+			/**
+			 * Filter the `authenticate` handlers asked about an account's
+			 * standing: plugins that keep their block there and not on
+			 * `wp_authenticate_user`. A function's name, or `Class::method`.
+			 * Only one that reads the account alone belongs here: a captcha
+			 * or a second step would refuse every passkey.
+			 *
+			 * @param string[] $handlers The handlers (AccountBlocks::HANDLERS).
+			 * @param WP_User  $user     The account.
+			 *
+			 * @since 1.0.0
+			 */
+			$handlers = apply_filters( $this->context . '_passkey_account_checks', AccountBlocks::HANDLERS, $user );
+			$verdict  = AccountBlocks::ask( $user, is_array( $handlers ) ? $handlers : array() );
 		}
 
 		$refusal = null;
