@@ -1,0 +1,98 @@
+<?php
+/**
+ * The relying party, options and provider names.
+ *
+ * @package SugarCommerce\Passkeys
+ */
+
+declare( strict_types=1 );
+
+namespace SugarCommerce\Passkeys\Tests;
+
+use InvalidArgumentException;
+use PHPUnit\Framework\TestCase;
+use SugarCommerce\Passkeys\Options\CreationOptions;
+use SugarCommerce\Passkeys\Options\RequestOptions;
+use SugarCommerce\Passkeys\Providers;
+use SugarCommerce\Passkeys\RelyingParty;
+use SugarCommerce\Security\Base64Url;
+
+/**
+ * The site is set up once, correctly, or not at all.
+ */
+final class RelyingPartyTest extends TestCase {
+
+	public function test_from_url_takes_the_host_and_origin(): void {
+		$site = RelyingParty::from_url( 'https://Shop.Example.com/store/', 'Shop' );
+
+		$this->assertSame( 'shop.example.com', $site->id );
+		$this->assertSame( array( 'https://shop.example.com' ), $site->origins );
+		$this->assertSame( hash( 'sha256', 'shop.example.com', true ), $site->id_hash() );
+	}
+
+	public function test_a_non_default_port_is_part_of_the_origin(): void {
+		$site = new RelyingParty( 'example.com', 'Ex', array( 'https://example.com:8443/', 'https://example.com:443' ) );
+
+		$this->assertSame( array( 'https://example.com:8443', 'https://example.com' ), $site->origins );
+		$this->assertTrue( $site->allows( 'https://example.com:8443' ) );
+		$this->assertFalse( $site->allows( 'https://example.com:8444' ) );
+	}
+
+	public function test_subdomains_may_share_the_parent_id(): void {
+		$site = new RelyingParty( 'example.com', 'Ex', array( 'https://example.com', 'https://shop.example.com' ) );
+
+		$this->assertTrue( $site->allows( 'https://shop.example.com' ) );
+	}
+
+	public function test_localhost_may_be_http(): void {
+		$this->assertSame( array( 'http://localhost:8080' ), ( new RelyingParty( 'localhost', 'Dev', array( 'http://localhost:8080' ) ) )->origins );
+	}
+
+	public function test_plain_http_is_refused(): void {
+		$this->expectException( InvalidArgumentException::class );
+
+		new RelyingParty( 'example.com', 'Ex', array( 'http://example.com' ) );
+	}
+
+	public function test_an_origin_off_the_id_is_refused(): void {
+		$this->expectException( InvalidArgumentException::class );
+
+		new RelyingParty( 'example.com', 'Ex', array( 'https://notexample.com' ) );
+	}
+
+	public function test_creation_options_ask_for_a_verified_discoverable_passkey(): void {
+		$site    = new RelyingParty( 'example.com', 'Ex', array( 'https://example.com' ) );
+		$options = CreationOptions::build( $site, str_repeat( 'c', 32 ), str_repeat( 'h', 64 ), 'jo', 'Jo', array( array( 'id' => 'abc', 'transports' => array( 'usb' ) ) ) );
+
+		$this->assertSame( 'example.com', $options['rp']['id'] );
+		$this->assertSame( Base64Url::encode( str_repeat( 'h', 64 ) ), $options['user']['id'] );
+		$this->assertSame( array( -8, -7, -257 ), array_column( $options['pubKeyCredParams'], 'alg' ) );
+		$this->assertSame( 'required', $options['authenticatorSelection']['residentKey'] );
+		$this->assertSame( 'required', $options['authenticatorSelection']['userVerification'] );
+		$this->assertSame( 'none', $options['attestation'] );
+		$this->assertSame(
+			array(
+				array(
+					'type'       => 'public-key',
+					'id'         => Base64Url::encode( 'abc' ),
+					'transports' => array( 'usb' ),
+				),
+			),
+			$options['excludeCredentials']
+		);
+	}
+
+	public function test_request_options_default_to_any_passkey_verified(): void {
+		$site    = new RelyingParty( 'example.com', 'Ex', array( 'https://example.com' ) );
+		$options = RequestOptions::build( $site, str_repeat( 'c', 32 ) );
+
+		$this->assertSame( array(), $options['allowCredentials'] );
+		$this->assertSame( 'required', $options['userVerification'] );
+		$this->assertSame( 'example.com', $options['rpId'] );
+	}
+
+	public function test_providers_are_named_from_the_list(): void {
+		$this->assertSame( 'Apple Passwords', Providers::name( 'FBFC3007-154E-4ECC-8C0B-6E020557D7BD' ) );
+		$this->assertSame( '', Providers::name( '00000000-0000-0000-0000-000000000000' ) );
+	}
+}
