@@ -47,6 +47,13 @@
       "options": {
         "symlink": false
       }
+    },
+    {
+      "type": "path",
+      "url": "../text",
+      "options": {
+        "symlink": false
+      }
     }
   ],
   "require": {
@@ -56,7 +63,8 @@
     "ext-sodium": "*",
     "sugarcommerce/plugin": "dev-main",
     "sugarcommerce/security": "dev-main",
-    "sugarcommerce/templates": "dev-main"
+    "sugarcommerce/templates": "dev-main",
+    "sugarcommerce/text": "dev-main"
   },
   "require-dev": {
     "phpcompatibility/phpcompatibility-wp": "^2.1",

@@ -77,18 +77,35 @@ trait Inviting {
 	 * @return WP_User|WP_Error
 	 */
 	public function invited( string $login, #[\SensitiveParameter] string $key ): WP_User|WP_Error {
-		$user   = get_user_by( 'login', $login );
-		$stored = $user instanceof WP_User ? (string) get_user_meta( $user->ID, $this->invite_key(), true ) : '';
+		$user = get_user_by( 'login', $login );
 
-		[ $made, $hash ] = array_pad( explode( ':', $stored, 2 ), 2, '' );
-
-		$days = (int) ( $this->settings['invite_days'] ?? 3 );
-
-		if ( ! $user instanceof WP_User || '' === $hash || '' === $key || (int) $made < time() - $days * DAY_IN_SECONDS || ! wp_check_password( $key, $hash, $user->ID ) ) {
+		if ( ! $user instanceof WP_User || ! $this->invite_matches( $user, $key ) ) {
 			return $this->error( 'invite_invalid', __( 'This invite link has expired or was already used. Ask for a new one.', 'sugarcommerce' ), 403 );
 		}
 
 		return $user;
+	}
+
+	/**
+	 * Whether the key is the account's invite, and it has not run out:
+	 * stored as `{made}:{hash}`, good for `invite_days` (3 by default).
+	 *
+	 * @param WP_User $user The account.
+	 * @param string  $key  The key, from the link.
+	 *
+	 * @return bool
+	 */
+	private function invite_matches( WP_User $user, #[\SensitiveParameter] string $key ): bool {
+		$stored = (string) get_user_meta( $user->ID, $this->invite_key(), true );
+		$days   = (int) ( $this->settings['invite_days'] ?? 3 );
+
+		[ $made, $hash ] = array_pad( explode( ':', $stored, 2 ), 2, '' );
+
+		if ( '' === $hash || '' === $key || (int) $made < time() - $days * DAY_IN_SECONDS ) {
+			return false;
+		}
+
+		return wp_check_password( $key, $hash, $user->ID );
 	}
 
 	/**

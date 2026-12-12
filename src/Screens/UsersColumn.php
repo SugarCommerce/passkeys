@@ -13,6 +13,7 @@ declare( strict_types=1 );
 namespace SugarCommerce\Passkeys\Screens;
 
 use SugarCommerce\Passkeys\Passkeys;
+use SugarCommerce\Text\Input;
 use WP_User;
 
 /**
@@ -106,7 +107,7 @@ final class UsersColumn {
 			return $redirect;
 		}
 
-		$ids    = array_values( array_filter( array_map( 'absint', (array) $user_ids ) ) );
+		$ids    = Input::id_list( (array) $user_ids );
 		$counts = $this->passkeys->counts( $ids );
 		$tally  = array(
 			'sent'    => 0,

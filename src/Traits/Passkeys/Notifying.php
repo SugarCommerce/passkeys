@@ -129,6 +129,23 @@ trait Notifying {
 	}
 
 	/**
+	 * Whether the site's admin is emailed about this change: the site asks
+	 * for it, there is an address, and the account is not the admin's own
+	 * (they hear as its owner already).
+	 *
+	 * @param WP_User $user   The account.
+	 * @param string  $change `added` or `removed`.
+	 * @param string  $admin  The admin's address.
+	 *
+	 * @return bool
+	 */
+	private function admin_hears( WP_User $user, string $change, string $admin ): bool {
+		return '' !== $admin
+			&& strtolower( $admin ) !== strtolower( $user->user_email )
+			&& $this->setting_on( 'notify_admin', false, $user, $change );
+	}
+
+	/**
 	 * Email the site's admin about a passkey added to or removed from any
 	 * account, where the site asks for it.
 	 *
@@ -141,7 +158,7 @@ trait Notifying {
 	private function tell_admin( mixed $user, string $change, ?Passkey $passkey ): void {
 		$admin = (string) get_option( 'admin_email' );
 
-		if ( ! $user instanceof WP_User || ! $this->setting_on( 'notify_admin', false, $user, $change ) || null === $passkey || '' === $admin || strtolower( $admin ) === strtolower( $user->user_email ) ) {
+		if ( ! $user instanceof WP_User || null === $passkey || ! $this->admin_hears( $user, $change, $admin ) ) {
 			return;
 		}
 
