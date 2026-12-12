@@ -52,7 +52,7 @@ $passkeys = new Passkeys( 'myplugin', new MyStore() );   // your table, implemen
 $passkeys->hooks();
 
 ( new Routes( $passkeys, 'myplugin/v1' ) )->hooks();
-( new Login( 'myplugin', 'myplugin/v1' ) )->hooks();
+( new Login( $passkeys, 'myplugin', 'myplugin/v1' ) )->hooks();
 ( new Profile( $passkeys, 'myplugin', 'myplugin/v1' ) )->hooks();
 
 add_action( 'myplugin_passkey_signed_in', function ( $passkey, WP_User $user ) {

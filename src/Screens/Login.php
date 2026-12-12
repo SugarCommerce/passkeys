@@ -12,6 +12,7 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\Passkeys\Screens;
 
+use SugarCommerce\Passkeys\Passkeys;
 use SugarCommerce\Plugin\Assets;
 
 /**
@@ -22,7 +23,7 @@ use SugarCommerce\Plugin\Assets;
  * Everything the script needs is in the markup's `data-passkeys-login`, so
  * there is no global and no second request to start.
  *
- *     ( new Login( 'myplugin', 'myplugin/v1' ) )->hooks();
+ *     ( new Login( $passkeys, 'myplugin', 'myplugin/v1' ) )->hooks();
  *
  * @since 1.0.0
  */
@@ -33,10 +34,12 @@ final class Login {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param string $context   The plugin's prefix, for handles.
-	 * @param string $namespace The REST namespace the routes are under.
+	 * @param Passkeys $passkeys  The engine: no passkey anywhere, no button.
+	 * @param string   $context   The plugin's prefix, for handles.
+	 * @param string   $namespace The REST namespace the routes are under.
 	 */
 	public function __construct(
+		private readonly Passkeys $passkeys,
 		private readonly string $context,
 		private readonly string $namespace,
 	) {}
@@ -49,6 +52,29 @@ final class Login {
 	 * @return void
 	 */
 	public function hooks(): void {
+		add_action( 'login_init', array( $this, 'decide' ) );
+	}
+
+	/**
+	 * Offer passkeys on the form only once somebody has one: until then the
+	 * button could only fail.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function decide(): void {
+		/**
+		 * Filter whether the login form offers a passkey.
+		 *
+		 * @param bool $show Whether any account has one.
+		 *
+		 * @since 1.0.0
+		 */
+		if ( ! apply_filters( $this->context . '_login_button', $this->passkeys->in_use() ) ) {
+			return;
+		}
+
 		add_action( 'login_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'login_form', array( $this, 'render' ) );
 	}
@@ -82,7 +108,7 @@ final class Login {
 
 		printf(
 			'<div class="sc-passkeys-login" data-passkeys-login="%1$s" hidden>
-				<p class="sc-passkeys-login__or"><span>%2$s</span></p>
+				<div class="sc-passkeys-login__or"><span>%2$s</span></div>
 				<button type="button" class="button button-large sc-passkeys-login__button">%3$s</button>
 				<div class="sc-passkeys-login__error notice notice-error" role="alert" hidden><p></p></div>
 			</div>',

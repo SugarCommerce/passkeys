@@ -40,6 +40,16 @@ interface Store {
 	public function find( string $credential_id ): ?Passkey;
 
 	/**
+	 * Whether any account has a passkey: the login form offers one only then.
+	 * Asked on every login page, so a single `LIMIT 1` look.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return bool
+	 */
+	public function any(): bool;
+
+	/**
 	 * One passkey by its row.
 	 *
 	 * @since 1.0.0

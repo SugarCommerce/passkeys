@@ -6,21 +6,25 @@
  * it without a fight.
  */
 
-/* Login: an "or" divider, then a full-width button under the form. */
-:where( .sc-passkeys-login ) {
+/*
+ * Login: an "or" divider, then a full-width button under the form. Under
+ * `.login`, because core's login sheet resets every element there
+ * (`.login * { margin: 0; padding: 0 }`) and a :where() rule loses to it.
+ */
+.login .sc-passkeys-login {
 	clear: both;
-	padding-top: 16px;
+	padding-top: 24px;
 }
 
 :where( .sc-passkeys-login[hidden] ) {
 	display: none;
 }
 
-:where( .sc-passkeys-login__or ) {
+.login .sc-passkeys-login__or {
 	display: flex;
 	align-items: center;
-	gap: 12px;
-	margin: 0 0 16px;
+	gap: 24px;
+	margin: 0 0 20px;
 	color: #646970;
 	font-size: 13px;
 }
@@ -34,10 +38,11 @@
 
 :where( .sc-passkeys-login__button ) {
 	width: 100%;
+	min-height: 40px;
 	justify-content: center;
 }
 
-:where( .sc-passkeys-login__error ) {
+.login .sc-passkeys-login__error {
 	margin: 12px 0 0;
 }
 

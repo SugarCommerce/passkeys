@@ -146,6 +146,17 @@ final class Passkeys {
 	}
 
 	/**
+	 * Whether anyone has a passkey here yet.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return bool
+	 */
+	public function in_use(): bool {
+		return $this->store->any();
+	}
+
+	/**
 	 * The site passkeys are made for.
 	 *
 	 * @since 1.0.0

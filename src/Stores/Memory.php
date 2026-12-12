@@ -55,6 +55,13 @@ final class Memory implements Store {
 	 *
 	 * @since 1.0.0
 	 */
+	public function any(): bool {
+		return array() !== $this->rows;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
 	public function get( int $id ): ?Passkey {
 		return $this->rows[ $id ] ?? null;
 	}
