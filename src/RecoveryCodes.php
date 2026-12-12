@@ -105,7 +105,7 @@ final class RecoveryCodes {
 	 *
 	 * @return bool
 	 */
-	public function use( int $user_id, string $typed ): bool {
+	public function use( int $user_id, #[\SensitiveParameter] string $typed ): bool {
 		$code = self::normalize( $typed );
 
 		if ( '' === $code ) {
@@ -155,7 +155,7 @@ final class RecoveryCodes {
 	 *
 	 * @return string
 	 */
-	public static function normalize( string $typed ): string {
+	public static function normalize( #[\SensitiveParameter] string $typed ): string {
 		$code = strtolower( (string) preg_replace( '/[\s-]+/', '', $typed ) );
 
 		return strlen( $code ) === self::LENGTH && strspn( $code, self::ALPHABET ) === self::LENGTH ? $code : '';

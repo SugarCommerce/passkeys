@@ -95,7 +95,7 @@ final class Invite {
 	 *
 	 * @return void
 	 */
-	private function form( WP_User $user, string $login, string $key ): void {
+	private function form( WP_User $user, string $login, #[\SensitiveParameter] string $key ): void {
 		$config = array(
 			'root'   => esc_url_raw( rest_url( $this->namespace . '/' ) ),
 			'invite' => array(

@@ -76,7 +76,7 @@ trait Inviting {
 	 *
 	 * @return WP_User|WP_Error
 	 */
-	public function invited( string $login, string $key ): WP_User|WP_Error {
+	public function invited( string $login, #[\SensitiveParameter] string $key ): WP_User|WP_Error {
 		$user   = get_user_by( 'login', $login );
 		$stored = $user instanceof WP_User ? (string) get_user_meta( $user->ID, $this->invite_key(), true ) : '';
 
@@ -101,7 +101,7 @@ trait Inviting {
 	 *
 	 * @return array<string, mixed>|WP_Error
 	 */
-	public function invite_options( string $login, string $key ): array|WP_Error {
+	public function invite_options( string $login, #[\SensitiveParameter] string $key ): array|WP_Error {
 		$user = $this->checked_invite( $login, $key );
 
 		if ( ! $user instanceof WP_User ) {
@@ -123,7 +123,7 @@ trait Inviting {
 	 *
 	 * @return Passkey|WP_Error
 	 */
-	public function accept_invite( string $login, string $key, array|string $posted, string $name = '' ): Passkey|WP_Error {
+	public function accept_invite( string $login, #[\SensitiveParameter] string $key, array|string $posted, string $name = '' ): Passkey|WP_Error {
 		$user = $this->checked_invite( $login, $key );
 
 		if ( ! $user instanceof WP_User ) {
@@ -227,7 +227,7 @@ trait Inviting {
 	 *
 	 * @return WP_User|WP_Error
 	 */
-	private function checked_invite( string $login, string $key ): WP_User|WP_Error {
+	private function checked_invite( string $login, #[\SensitiveParameter] string $key ): WP_User|WP_Error {
 		$limited = $this->limited( 'invite' );
 
 		return null !== $limited ? $limited : $this->invited( $login, $key );

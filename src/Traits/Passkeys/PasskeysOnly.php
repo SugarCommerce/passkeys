@@ -322,7 +322,7 @@ trait PasskeysOnly {
 	 *
 	 * @return WP_User|WP_Error|null
 	 */
-	public function authenticate_password( mixed $user, mixed $username, mixed $password ): mixed {
+	public function authenticate_password( mixed $user, mixed $username, #[\SensitiveParameter] mixed $password ): mixed {
 		// No password: a cookie, a passkey, somebody else's way in.
 		if ( ! is_string( $password ) || '' === $password ) {
 			return $user;
