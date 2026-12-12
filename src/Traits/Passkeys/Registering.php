@@ -148,6 +148,11 @@ trait Registering {
 			return $unavailable;
 		}
 
+		// Accepting an invite: the link is the proof, as a reset link is.
+		if ( 0 !== $user->ID && $this->inviting === $user->ID ) {
+			return null;
+		}
+
 		if ( 0 === $user->ID || get_current_user_id() !== $user->ID ) {
 			return $this->error( 'not_owner', __( 'Only the account holder can add a passkey, from their own device.', 'sugarcommerce' ), 403 );
 		}

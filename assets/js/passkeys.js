@@ -164,6 +164,11 @@
 			return data;
 		}
 
+		// With `invite: { login, key }` in the config, add() makes the invited
+		// account's first passkey, and signs them in, instead.
+		const invite = config.invite ? { login: config.invite.login, key: config.invite.key } : undefined;
+		const paths  = invite ? { options: 'invite/options', create: 'invite' } : { options: 'passkeys/options', create: 'passkeys' };
+
 		return {
 			/**
 			 * Add a passkey to the signed-in account.
@@ -179,7 +184,7 @@
 				// Options fetched ahead (prepare()) let the prompt open straight from
 				// the click: Safari will not open one once a request has come between.
 				const ready   = prepared && performance.now() - prepared.at < FRESH ? await prepared.options : null;
-				const options = ready ?? await request( 'POST', 'passkeys/options' );
+				const options = ready ?? await request( 'POST', paths.options, invite );
 				const started = performance.now();
 				let credential;
 
@@ -193,7 +198,7 @@
 					throw fromBrowser( error, words, started );
 				}
 
-				return request( 'POST', 'passkeys', { credential: credential.toJSON(), name } );
+				return request( 'POST', paths.create, Object.assign( { credential: credential.toJSON(), name }, invite ) );
 			},
 
 			/**
@@ -208,7 +213,7 @@
 				}
 
 				// Kept as a promise, so a click before it lands waits for it, not a second request.
-				const options = request( 'POST', 'passkeys/options' ).catch( () => null ); // On failure add() fetches them, and says why.
+				const options = request( 'POST', paths.options, invite ).catch( () => null ); // On failure add() fetches them, and says why.
 
 				prepared = { options, at: performance.now() };
 				await options;

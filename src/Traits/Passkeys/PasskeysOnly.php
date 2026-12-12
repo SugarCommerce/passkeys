@@ -76,6 +76,11 @@ trait PasskeysOnly {
 	 * @return void
 	 */
 	public function registered( mixed $passkey, mixed $user ): void {
+		if ( $user instanceof WP_User ) {
+			// Their first passkey is made: an invite still in an inbox has done its job.
+			delete_user_meta( $user->ID, $this->invite_key() );
+		}
+
 		if ( $user instanceof WP_User && ! $this->passwords_allowed( $user ) ) {
 			$this->passwords_stopped( $user->ID );
 		}

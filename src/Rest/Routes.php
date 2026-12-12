@@ -42,6 +42,8 @@ use WP_User;
  */
 final class Routes {
 
+	use InviteRoutes;
+
 	/**
 	 * Make the routes.
 	 *
@@ -152,6 +154,7 @@ final class Routes {
 			)
 		);
 		$this->route( 'account/recovery-codes', WP_REST_Server::CREATABLE, array( $this, 'recovery_codes' ), $signed_in );
+		$this->invite_routes();
 		$this->route( 'account/confirm/options', WP_REST_Server::CREATABLE, array( $this, 'confirm_options' ), $signed_in );
 		$this->route(
 			'account/confirm',

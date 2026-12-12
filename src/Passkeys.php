@@ -14,6 +14,7 @@ namespace SugarCommerce\Passkeys;
 
 use InvalidArgumentException;
 use SugarCommerce\Passkeys\Traits\Passkeys\Confirming;
+use SugarCommerce\Passkeys\Traits\Passkeys\Inviting;
 use SugarCommerce\Passkeys\Traits\Passkeys\Managing;
 use SugarCommerce\Passkeys\Traits\Passkeys\Notifying;
 use SugarCommerce\Passkeys\Traits\Passkeys\PasskeysOnly;
@@ -51,6 +52,8 @@ use WP_Error;
  *  - `passwords` `[ 'mode' => 'allowed'|'personal'|'roles', 'roles' => string[] ]`, or a callable returning it --
  *    whether passwords may be turned off, and for which roles they must be (PasskeysOnly);
  *  - `allow_passwords` bool, or a callable -- every password rule off, for an owner locked out.
+ *  - `invite_days` how long a passkey invite works (Inviting), 3 by default.
+ *  - `invite_new_users` `required` (default: passkey-only roles), `all` or `none` -- new-user emails sent as invites.
  *  - `notify` false not to email owners when their passkeys, password rule or recovery codes change (Notifying).
  *
  * Hooks, each prefixed with the context:
@@ -79,6 +82,7 @@ final class Passkeys {
 	use Resets;
 	use Confirming;
 	use Notifying;
+	use Inviting;
 
 	/**
 	 * The longest name a passkey may have.
@@ -138,6 +142,7 @@ final class Passkeys {
 		add_action( 'deleted_user', array( $this, 'forget_user' ) );
 		$this->guard_passwords();
 		$this->notify_owners();
+		add_filter( 'wp_new_user_notification_email', array( $this, 'new_user_email' ), 10, 2 );
 	}
 
 	/**
@@ -153,6 +158,7 @@ final class Passkeys {
 		$this->store->remove_for_user( $user_id );
 		delete_user_meta( $user_id, $this->handles->meta_key() );
 		delete_user_meta( $user_id, $this->only_key() );
+		delete_user_meta( $user_id, $this->invite_key() );
 		$this->recovery->clear( $user_id );
 	}
 

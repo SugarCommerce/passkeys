@@ -62,6 +62,92 @@ final class UsersColumn {
 		add_filter( 'manage_users_columns', array( $this, 'column' ) );
 		add_filter( 'manage_users_custom_column', array( $this, 'cell' ), 10, 3 );
 		add_action( 'pre_user_query', array( $this, 'forget' ) );
+		add_filter( 'user_row_actions', array( $this, 'invite_link' ), 10, 2 );
+		add_action( 'admin_post_' . $this->key . '_invite', array( $this, 'invite' ) );
+		add_action( 'admin_notices', array( $this, 'invited' ) );
+	}
+
+	/**
+	 * "Send passkey invite" under an account with no passkey yet.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param array<string, string> $actions The row's links.
+	 * @param WP_User               $user    The account.
+	 *
+	 * @return array<string, string>
+	 */
+	public function invite_link( mixed $actions, mixed $user ): array {
+		$actions = (array) $actions;
+
+		if ( ! $user instanceof WP_User || ! current_user_can( 'edit_user', $user->ID ) || ( $this->counts()[ $user->ID ] ?? 0 ) > 0 || '' === $user->user_email ) {
+			return $actions;
+		}
+
+		$args = array(
+			'action' => $this->key . '_invite',
+			'user'   => $user->ID,
+		);
+		$url  = wp_nonce_url( add_query_arg( $args, admin_url( 'admin-post.php' ) ), $this->key . '_invite_' . $user->ID );
+
+		$actions[ $this->key . '_invite' ] = '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Send passkey invite', 'sugarcommerce' ) . '</a>';
+
+		return $actions;
+	}
+
+	/**
+	 * Send an invite, then back to the list.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function invite(): void {
+		$user_id = absint( $_GET['user'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- checked next.
+
+		check_admin_referer( $this->key . '_invite_' . $user_id );
+
+		$user = get_userdata( $user_id );
+
+		if ( ! $user instanceof WP_User || ! current_user_can( 'edit_user', $user_id ) ) {
+			wp_die( esc_html__( 'You cannot invite this account.', 'sugarcommerce' ), 403 );
+		}
+
+		$sent = $this->passkeys->send_invite( $user );
+
+		wp_safe_redirect( add_query_arg( $this->key . '_invited', $sent ? $user_id : 'failed', admin_url( 'users.php' ) ) );
+		exit;
+	}
+
+	/**
+	 * Say whether the invite went.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function invited(): void {
+		$sent = isset( $_GET[ $this->key . '_invited' ] ) ? sanitize_key( wp_unslash( (string) $_GET[ $this->key . '_invited' ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only says what happened.
+		$user = 'failed' !== $sent ? get_userdata( (int) $sent ) : false;
+
+		if ( '' === $sent || 'users' !== ( get_current_screen()->id ?? '' ) ) {
+			return;
+		}
+
+		if ( $user instanceof WP_User ) {
+			/* translators: %s: the person's email address. */
+			$text = sprintf( __( 'Passkey invite sent to %s. The link works once, for a few days.', 'sugarcommerce' ), $user->user_email );
+
+			wp_admin_notice(
+				esc_html( $text ),
+				array(
+					'type'        => 'success',
+					'dismissible' => true,
+				)
+			);
+		} else {
+			wp_admin_notice( esc_html__( 'The invite could not be sent. Check that this site can send email.', 'sugarcommerce' ), array( 'type' => 'error' ) );
+		}
 	}
 
 	/**

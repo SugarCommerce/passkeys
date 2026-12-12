@@ -98,6 +98,13 @@ ends. The owner is emailed about each change (`notify`, and
 `{context}_security_email`). On a multisite network a role counts wherever
 the account has it, as a sign-in cookie from one site opens the others.
 
+**Passkey invites.** `invite_url()` / `send_invite()` make a one-time link
+(kept as a hash, `invite_days` long) to `Screens\Invite`, where one button
+makes the account's first passkey and signs them in -- no password, ever.
+Core's new-user email becomes an invite for passkey-only roles
+(`invite_new_users`), and the Users list offers "Send passkey invite" to
+anyone without a passkey.
+
 `Integrations\Shops\Shops` puts the button on WooCommerce's and Easy Digital
 Downloads' login forms, and the Passkeys section under their account
 details (`{context}_shop_integrations` picks which). `Login::button()` takes
