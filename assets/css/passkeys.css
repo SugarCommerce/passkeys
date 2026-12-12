@@ -98,7 +98,12 @@
 
 /* Recovery codes, shown once. */
 :where( .sc-passkeys-profile__account ) {
-	margin-top: 24px;
+	margin-top: 8px;
+}
+
+/* A part's first line sits level with its heading, as core's settings do. */
+:where( .sc-passkeys-profile__account td > p:first-child ) {
+	margin-top: 0;
 }
 
 :where( .sc-passkeys-profile__codes ) {

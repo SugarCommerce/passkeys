@@ -269,7 +269,7 @@
 		}
 
 		nodes.push(
-			el( 'p', {}, [ el( 'label', { htmlFor: 'sc-passkeys-only' }, [ box, ' ', words.only_label ] ) ] ),
+			el( 'label', { htmlFor: 'sc-passkeys-only' }, [ box, ' ', words.only_label ] ),
 			el( 'p', { className: 'description', textContent: note } )
 		);
 
@@ -389,7 +389,23 @@
 			return;
 		}
 
-		block.append( ...onlyPart(), ...codesPart( fresh ) );
+		const rows = [ onlyPart(), codesPart( fresh ) ].filter( ( part ) => part.length ).map( row );
+
+		block.append( el( 'table', { className: 'form-table', role: 'presentation' }, [ el( 'tbody', {}, rows ) ] ) );
+	}
+
+	/**
+	 * One part as a row of core's settings table: its heading on the left,
+	 * the rest on the right, like every other setting on the profile.
+	 *
+	 * @param {HTMLElement[]} part The heading, then what goes under it.
+	 * @returns {HTMLTableRowElement}
+	 */
+	function row( [ heading, ...rest ] ) {
+		return el( 'tr', {}, [
+			el( 'th', { scope: 'row', textContent: heading.textContent } ),
+			el( 'td', {}, rest ),
+		] );
 	}
 
 	/**
