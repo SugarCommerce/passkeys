@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 
 use SugarCommerce\Templates\Loader;
 ?>
-<div class="sc-passkeys-login" data-passkeys-login="<?php echo Loader::json( $config ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON escaped for an attribute. ?>"<?php echo $shown ? '' : ' hidden'; ?>>
+<div class="sc-passkeys-login" data-passkeys-login="<?php echo Loader::attribute_json( $config ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON escaped for an attribute. ?>"<?php echo $shown ? '' : ' hidden'; ?>>
 	<?php if ( $divider ) : ?>
 		<div class="sc-passkeys-login__or"><span><?php esc_html_e( 'or', 'sugarcommerce' ); ?></span></div>
 	<?php endif; ?>
