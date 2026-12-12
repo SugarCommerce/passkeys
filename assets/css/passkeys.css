@@ -77,3 +77,16 @@
 	max-width: 1200px;
 	box-sizing: border-box;
 }
+
+/* Two Factor's passkey step. */
+:where( .sc-passkeys-two-factor__button ) {
+	width: 100%;
+}
+
+:where( .sc-passkeys-two-factor__status:empty ) {
+	display: none;
+}
+
+:where( .sc-passkeys-two-factor__status.is-error ) {
+	color: #d63638;
+}

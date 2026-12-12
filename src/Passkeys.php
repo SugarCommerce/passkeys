@@ -148,6 +148,17 @@ final class Passkeys {
 	}
 
 	/**
+	 * The plugin's prefix, for a screen naming its scripts.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string
+	 */
+	public function context(): string {
+		return $this->context;
+	}
+
+	/**
 	 * The store.
 	 *
 	 * @since 1.0.0

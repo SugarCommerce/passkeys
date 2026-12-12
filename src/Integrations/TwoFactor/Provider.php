@@ -1,0 +1,182 @@
+<?php
+/**
+ * The passkey provider Two Factor shows.
+ *
+ * @package   SugarCommerce\Passkeys
+ * @copyright Copyright (c) 2026, ArrayPress Limited
+ * @license   GPL-2.0-or-later
+ * @since     1.0.0
+ */
+
+declare( strict_types=1 );
+
+namespace SugarCommerce\Passkeys\Integrations\TwoFactor;
+
+use SugarCommerce\Passkeys\Models\SignIn;
+use SugarCommerce\Passkeys\Passkeys;
+use SugarCommerce\Passkeys\Screens\Scripts;
+use SugarCommerce\Plugin\Assets;
+use Two_Factor_Provider;
+use WP_User;
+
+/**
+ * A passkey as the step after a password.
+ *
+ * The page carries the request options, made for this account once its
+ * password is known -- never from a public route, which would say which
+ * accounts have passkeys. The browser's answer goes back in Two Factor's
+ * own form, so its nonce, rate limit and redirect all still apply, and
+ * validate_authentication() hands it to the engine with the account: only
+ * that account's passkeys answer, and the device need not have checked a
+ * PIN or face, since the password already counted as one factor.
+ *
+ * Only loaded once Two Factor is (TwoFactor::providers()), so the class it
+ * extends exists.
+ *
+ * @since 1.0.0
+ */
+final class Provider extends Two_Factor_Provider {
+
+	/**
+	 * The field the browser's answer is posted in.
+	 *
+	 * @since 1.0.0
+	 */
+	public const FIELD = 'passkey_credential';
+
+	/**
+	 * The engine.
+	 */
+	private static ?Passkeys $passkeys = null;
+
+	/**
+	 * Hand over the engine, before Two Factor builds the provider.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param Passkeys $passkeys The engine.
+	 *
+	 * @return void
+	 */
+	public static function use( Passkeys $passkeys ): void {
+		self::$passkeys = $passkeys;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_label() {
+		return __( 'Passkey', 'sugarcommerce' );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_alternative_provider_label() {
+		return __( 'Use a passkey or security key', 'sugarcommerce' );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param WP_User $user The account.
+	 */
+	public function is_available_for_user( $user ) {
+		return null !== self::$passkeys && $user instanceof WP_User && array() !== self::$passkeys->for_user( $user->ID );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param WP_User $user The account, its password already checked.
+	 */
+	public function authentication_page( $user ) {
+		if ( null === self::$passkeys || ! $user instanceof WP_User ) {
+			return;
+		}
+
+		$options = self::$passkeys->request_options( $user );
+
+		if ( is_wp_error( $options ) ) {
+			printf( '<p class="sc-passkeys-two-factor__error notice notice-error">%s</p>', esc_html( $options->get_error_message() ) );
+
+			return;
+		}
+
+		$context = self::$passkeys->context();
+		Assets::enqueue_script( $context . '-passkeys-two-factor', __FILE__, 'js/two-factor.js' );
+		Assets::enqueue_style( $context . '-passkeys', __FILE__, 'css/passkeys.css' );
+
+		$words = array_intersect_key( Scripts::words(), array_flip( array( 'unsupported', 'browser', 'generic', 'working' ) ) );
+
+		/** This action is documented in Two Factor's providers/class-two-factor-backup-codes.php */
+		do_action( 'two_factor_before_authentication_prompt', $this );
+
+		$data = array(
+			'options' => $options,
+			'field'   => self::FIELD,
+			'words'   => $words,
+		);
+		?>
+		<div class="sc-passkeys-two-factor" data-passkeys-two-factor="<?php echo esc_attr( (string) wp_json_encode( $data ) ); ?>">
+			<p class="two-factor-prompt"><?php esc_html_e( 'Use a passkey on this account to finish signing in: your phone, computer, password manager or security key.', 'sugarcommerce' ); ?></p>
+			<?php do_action( 'two_factor_after_authentication_prompt', $this ); ?>
+			<input type="hidden" name="<?php echo esc_attr( self::FIELD ); ?>" value="">
+			<p><button type="button" class="button button-primary button-large sc-passkeys-two-factor__button"><?php esc_html_e( 'Use a passkey', 'sugarcommerce' ); ?></button></p>
+			<p class="sc-passkeys-two-factor__status" role="status" aria-live="polite"></p>
+			<?php do_action( 'two_factor_after_authentication_input', $this ); ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param WP_User $user The account, its password already checked.
+	 */
+	public function validate_authentication( $user ) {
+		// Two Factor checks its own nonce before asking. The credential is JSON
+		// that the engine parses and verifies, so it is taken as it came:
+		// text sanitizing would only corrupt it.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$posted = isset( $_POST[ self::FIELD ] ) ? wp_unslash( $_POST[ self::FIELD ] ) : '';
+
+		if ( null === self::$passkeys || ! $user instanceof WP_User || ! is_string( $posted ) || '' === $posted ) {
+			return false;
+		}
+
+		return self::$passkeys->authenticate( $posted, $user ) instanceof SignIn;
+	}
+
+	/**
+	 * What Two Factor shows beside the provider on the profile screen.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param WP_User $user The account.
+	 *
+	 * @return void
+	 */
+	public function user_options( $user ) {
+		$count = $user instanceof WP_User && null !== self::$passkeys ? count( self::$passkeys->for_user( $user->ID ) ) : 0;
+
+		printf(
+			'<p>%s <a href="#passkeys">%s</a></p>',
+			esc_html(
+				0 === $count
+					? __( 'Add a passkey first.', 'sugarcommerce' )
+					/* translators: %d: how many passkeys the account has. */
+					: sprintf( _n( 'Any of your %d passkey works.', 'Any of your %d passkeys works.', $count, 'sugarcommerce' ), $count )
+			),
+			esc_html__( 'Manage passkeys', 'sugarcommerce' )
+		);
+	}
+
+	/**
+	 * Hook the profile row once Two Factor builds the provider.
+	 */
+	protected function __construct() {
+		add_action( 'two_factor_user_options_' . self::class, array( $this, 'user_options' ) );
+		parent::__construct();
+	}
+}

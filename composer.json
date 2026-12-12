@@ -67,7 +67,8 @@
     },
     "exclude-from-classmap": [
       "/tests/bootstrap.php",
-      "/tests/Support/wordpress.php"
+      "/tests/Support/wordpress.php",
+      "/tests/Support/two-factor.php"
     ]
   },
   "config": {
