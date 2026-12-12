@@ -13,7 +13,9 @@
  *     const { redirect_to } = await passkeys.signIn( { remember: true } );
  *
  * Errors are thrown as PasskeyError with a `code`: the server's error code,
- * or `cancelled` when the person dismissed the prompt, or `unsupported`.
+ * or `cancelled` when the person dismissed the prompt, `unsupported`,
+ * `blocked` when the browser showed no prompt at all, or `distrusted` when
+ * it said that was because of the site's certificate.
  * signIn() also sets `picked` when a passkey was chosen and the site
  * refused it.
  *
@@ -32,6 +34,7 @@
 		generic: 'Something went wrong. Please try again.',
 		unexpected: 'This site did not answer as expected. Try again, or sign in another way.',
 		blocked: 'Your browser did not show a passkey prompt.',
+		distrusted: 'Your browser does not trust this site\'s security certificate, so it will not use a passkey here.',
 		cancelled: 'No passkey was used.',
 	};
 
@@ -208,6 +211,20 @@
 	const FRESH = 4 * 60 * 1000;
 
 	/**
+	 * Whether the browser refused because it does not trust the site's
+	 * certificate. Chrome and the browsers built on it say so in the error's
+	 * message, which is English whatever the browser's language ("WebAuthn is
+	 * not supported on sites with TLS certificate errors."); a browser that
+	 * does not say gets the general sentence.
+	 *
+	 * @param {Error} error What the browser threw.
+	 * @returns {boolean}
+	 */
+	function distrusted( error ) {
+		return /certificate/i.test( String( ( error && error.message ) || '' ) );
+	}
+
+	/**
 	 * Turn what the browser threw into a PasskeyError.
 	 *
 	 * @param {Error}  error     What the browser threw.
@@ -226,7 +243,13 @@
 		// certificate the browser does not trust, a prompt the browser would not
 		// open without a fresh click, or a password manager that declined.
 		if ( name === 'NotAllowedError' && started && performance.now() - started < QUICK ) {
-			return new PasskeyError( 'blocked', words.blocked );
+			// The browser's own words, for whoever opens the console: the
+			// sentence on the page names only what the browser names.
+			console.warn( 'Passkeys: the browser refused the prompt. ' + name + ': ' + error.message );
+
+			return distrusted( error )
+				? new PasskeyError( 'distrusted', words.distrusted || words.blocked )
+				: new PasskeyError( 'blocked', words.blocked );
 		}
 
 		// The person closed the prompt, or it timed out.
