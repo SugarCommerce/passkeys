@@ -36,6 +36,101 @@ final class RelyingPartyTest extends TestCase {
 	}
 
 	/**
+	 * A site at `www.` and its bare domain are one ID, the bare one, so a
+	 * passkey outlives the site adding or dropping the `www`.
+	 *
+	 * @return void
+	 */
+	public function test_for_site_drops_the_www_from_the_id(): void {
+		$site = RelyingParty::for_site( array( 'https://www.example.com/wp', 'https://www.example.com' ), 'Ex' );
+
+		$this->assertSame( 'example.com', $site->id );
+		$this->assertSame( array( 'https://www.example.com' ), $site->origins );
+
+		// Nothing to stand on without it: the host stays whole.
+		$this->assertSame( 'www.com', RelyingParty::for_site( array( 'https://www.com' ), 'Ex' )->id );
+	}
+
+	/**
+	 * A login page on another host of the same domain shares its passkeys:
+	 * the ID is the domain both are on, and both origins are allowed.
+	 *
+	 * @return void
+	 */
+	public function test_for_site_spans_the_login_and_the_front(): void {
+		$site = RelyingParty::for_site( array( 'https://wp.example.com/', 'https://example.com/' ), 'Ex' );
+
+		$this->assertSame( 'example.com', $site->id );
+		$this->assertSame( array( 'https://wp.example.com', 'https://example.com' ), $site->origins );
+
+		$other = RelyingParty::for_site( array( 'https://example.com', 'https://www.example.com' ), 'Ex' );
+
+		$this->assertSame( 'example.com', $other->id );
+		$this->assertTrue( $other->allows( 'https://www.example.com' ) );
+	}
+
+	/**
+	 * Addresses with nothing in common cannot share passkeys: the first,
+	 * where the site signs in, decides, and the other is left out.
+	 *
+	 * @return void
+	 */
+	public function test_for_site_keeps_the_first_of_unrelated_addresses(): void {
+		$site = RelyingParty::for_site( array( 'https://admin.example.net', 'https://example.com' ), 'Ex' );
+
+		$this->assertSame( 'admin.example.net', $site->id );
+		$this->assertSame( array( 'https://admin.example.net' ), $site->origins );
+		$this->assertFalse( $site->allows( 'https://example.com' ) );
+	}
+
+	/**
+	 * A network's domain is the ID for a site on it, and not for a site on
+	 * a domain of its own.
+	 *
+	 * @return void
+	 */
+	public function test_for_site_takes_a_parent_every_address_is_on(): void {
+		$sub = RelyingParty::for_site( array( 'https://shop.example.com' ), 'Ex', 'www.example.com' );
+
+		$this->assertSame( 'example.com', $sub->id );
+		$this->assertSame( array( 'https://shop.example.com' ), $sub->origins );
+
+		$mapped = RelyingParty::for_site( array( 'https://other.net' ), 'Ex', 'example.com' );
+
+		$this->assertSame( 'other.net', $mapped->id );
+
+		// A look-alike is not on the parent.
+		$this->assertSame( 'notexample.com', RelyingParty::for_site( array( 'https://notexample.com' ), 'Ex', 'example.com' )->id );
+	}
+
+	/**
+	 * An IP address cannot be an ID: browsers refuse one.
+	 *
+	 * @return void
+	 */
+	public function test_an_ip_address_is_refused(): void {
+		$this->expectException( InvalidArgumentException::class );
+
+		RelyingParty::for_site( array( 'https://192.168.1.20' ), 'Ex' );
+	}
+
+	/**
+	 * An international name is its ASCII form, as a browser's origin has it.
+	 *
+	 * @return void
+	 */
+	public function test_an_international_host_is_ascii(): void {
+		if ( ! function_exists( 'idn_to_ascii' ) ) {
+			$this->markTestSkipped( 'Needs the intl extension.' );
+		}
+
+		$site = RelyingParty::for_site( array( 'https://bücher.example' ), 'Ex' );
+
+		$this->assertSame( 'xn--bcher-kva.example', $site->id );
+		$this->assertTrue( $site->allows( 'https://xn--bcher-kva.example' ) );
+	}
+
+	/**
 	 * A non default port is part of the origin.
 	 *
 	 * @return void

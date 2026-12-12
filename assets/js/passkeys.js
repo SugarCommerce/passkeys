@@ -3,9 +3,10 @@
  * nothing else. The screens that use it are in login.js and profile.js.
  *
  * Uses the browser's own JSON converters
- * (PublicKeyCredential.parseCreationOptionsFromJSON and toJSON), so there
- * is no base64 handling here and no library. A browser without them is
- * reported as unsupported and offered nothing.
+ * (PublicKeyCredential.parseCreationOptionsFromJSON and toJSON) where it
+ * has them, and does the same by hand where it does not: Safari before 18,
+ * Chrome before 129, and password managers whose passkeys carry no
+ * toJSON(). No library either way.
  *
  *     const passkeys = SugarCommercePasskeys.client( { root: '/wp-json/myplugin/v1/', nonce } );
  *     await passkeys.add( 'MacBook' );
@@ -57,9 +58,128 @@
 		return (
 			window.isSecureContext &&
 			typeof window.PublicKeyCredential === 'function' &&
-			typeof PublicKeyCredential.parseCreationOptionsFromJSON === 'function' &&
-			typeof PublicKeyCredential.parseRequestOptionsFromJSON === 'function'
+			!! navigator.credentials &&
+			typeof navigator.credentials.create === 'function' &&
+			typeof navigator.credentials.get === 'function'
 		);
+	}
+
+	/**
+	 * Base64url text as bytes.
+	 *
+	 * @param {string} text Base64url, padded or not.
+	 * @returns {Uint8Array}
+	 */
+	function bytes( text ) {
+		const base64 = text.replace( /-/g, '+' ).replace( /_/g, '/' ).replace( /=+$/, '' );
+		const binary = atob( base64 + '==='.slice( ( base64.length + 3 ) % 4 ) );
+
+		return Uint8Array.from( binary, ( character ) => character.charCodeAt( 0 ) );
+	}
+
+	/**
+	 * Bytes as base64url text, unpadded.
+	 *
+	 * @param {ArrayBuffer|ArrayBufferView} buffer The bytes.
+	 * @returns {string}
+	 */
+	function encoded( buffer ) {
+		const view = buffer instanceof ArrayBuffer ? new Uint8Array( buffer ) : new Uint8Array( buffer.buffer, buffer.byteOffset, buffer.byteLength );
+		let binary = '';
+
+		view.forEach( ( byte ) => {
+			binary += String.fromCharCode( byte );
+		} );
+
+		return btoa( binary ).replace( /\+/g, '-' ).replace( /\//g, '_' ).replace( /=+$/, '' );
+	}
+
+	/**
+	 * Passkey descriptors (allowCredentials, excludeCredentials), their IDs as bytes.
+	 *
+	 * @param {Array<{ id: string }>} [list] As the server sent them.
+	 * @returns {Array<object>}
+	 */
+	function described( list ) {
+		return ( list || [] ).map( ( passkey ) => Object.assign( {}, passkey, { id: bytes( passkey.id ) } ) );
+	}
+
+	/**
+	 * The server's creation options as the browser takes them.
+	 *
+	 * @param {object} json PublicKeyCredentialCreationOptionsJSON.
+	 * @returns {PublicKeyCredentialCreationOptions}
+	 */
+	function creationOptions( json ) {
+		if ( typeof PublicKeyCredential.parseCreationOptionsFromJSON === 'function' ) {
+			return PublicKeyCredential.parseCreationOptionsFromJSON( json );
+		}
+
+		return Object.assign( {}, json, {
+			challenge: bytes( json.challenge ),
+			user: Object.assign( {}, json.user, { id: bytes( json.user.id ) } ),
+			excludeCredentials: described( json.excludeCredentials ),
+		} );
+	}
+
+	/**
+	 * The server's request options as the browser takes them.
+	 *
+	 * @param {object} json PublicKeyCredentialRequestOptionsJSON.
+	 * @returns {PublicKeyCredentialRequestOptions}
+	 */
+	function requestOptions( json ) {
+		if ( typeof PublicKeyCredential.parseRequestOptionsFromJSON === 'function' ) {
+			return PublicKeyCredential.parseRequestOptionsFromJSON( json );
+		}
+
+		return Object.assign( {}, json, {
+			challenge: bytes( json.challenge ),
+			allowCredentials: described( json.allowCredentials ),
+		} );
+	}
+
+	/**
+	 * What the browser answered, as the JSON the server reads
+	 * (RegistrationResponseJSON or AuthenticationResponseJSON): the
+	 * browser's own toJSON(), or the same built by hand.
+	 *
+	 * @param {PublicKeyCredential} credential From navigator.credentials.
+	 * @returns {object}
+	 */
+	function asJSON( credential ) {
+		if ( typeof credential.toJSON === 'function' ) {
+			try {
+				return credential.toJSON();
+			} catch ( error ) {
+				// Built by hand, below.
+			}
+		}
+
+		const answer   = credential.response;
+		const id       = encoded( credential.rawId );
+		const response = { clientDataJSON: encoded( answer.clientDataJSON ) };
+
+		if ( answer.attestationObject ) {
+			response.attestationObject = encoded( answer.attestationObject );
+			response.transports        = typeof answer.getTransports === 'function' ? answer.getTransports() : [];
+		} else {
+			response.authenticatorData = encoded( answer.authenticatorData );
+			response.signature         = encoded( answer.signature );
+
+			if ( answer.userHandle && answer.userHandle.byteLength ) {
+				response.userHandle = encoded( answer.userHandle );
+			}
+		}
+
+		return {
+			id,
+			rawId: id,
+			type: credential.type,
+			response,
+			authenticatorAttachment: credential.authenticatorAttachment || undefined,
+			clientExtensionResults: typeof credential.getClientExtensionResults === 'function' ? credential.getClientExtensionResults() : {},
+		};
 	}
 
 	/**
@@ -127,20 +247,57 @@
 	 *        The REST namespace URL, a wp_rest nonce when signed in, and the sentences to show (Scripts::words()).
 	 */
 	function client( config ) {
-		const root  = config.root.replace( /\/?$/, '/' );
 		const words = Object.assign( {}, DEFAULT_WORDS, config.words || {} );
 		let prepared = null;
 
 		/**
+		 * A route's address. With plain permalinks the route is itself a
+		 * query argument (`?rest_route=`), and another plugin may have put
+		 * arguments of its own on the root (`?lang=`): the path goes where
+		 * the route is, and everything else stays an argument.
+		 *
+		 * @param {string} path    Under the namespace.
+		 * @param {object} [query] Query arguments; empty ones are left out.
+		 * @returns {string}
+		 */
+		function address( path, query ) {
+			const url   = new URL( config.root, window.location.href );
+			const route = url.searchParams.get( 'rest_route' );
+
+			if ( route !== null ) {
+				url.searchParams.set( 'rest_route', route.replace( /\/?$/, '/' ) + path );
+			} else {
+				url.pathname = url.pathname.replace( /\/?$/, '/' ) + path;
+			}
+
+			Object.entries( query || {} ).forEach( ( [ name, value ] ) => {
+				if ( value ) {
+					url.searchParams.set( name, value );
+				}
+			} );
+
+			return url.toString();
+		}
+
+		/**
 		 * One request.
 		 *
-		 * @param {string} method HTTP method.
-		 * @param {string} path   Under the namespace.
-		 * @param {object} [body] JSON body.
+		 * @param {string} method  HTTP method.
+		 * @param {string} path    Under the namespace.
+		 * @param {object} [body]  JSON body.
+		 * @param {object} [query] Query arguments.
 		 * @returns {Promise<any>}
 		 */
-		async function request( method, path, body ) {
+		async function request( method, path, body, query ) {
 			const headers = { Accept: 'application/json' };
+
+			// PATCH and DELETE go as POST saying which they are, as WordPress's
+			// own scripts send them: some servers and firewalls refuse the verbs.
+			const override = method === 'PATCH' || method === 'DELETE';
+
+			if ( override ) {
+				headers[ 'X-HTTP-Method-Override' ] = method;
+			}
 
 			if ( body !== undefined ) {
 				headers[ 'Content-Type' ] = 'application/json';
@@ -150,8 +307,8 @@
 				headers[ 'X-WP-Nonce' ] = config.nonce;
 			}
 
-			const response = await fetch( root + path, {
-				method,
+			const response = await fetch( address( path, query ), {
+				method: override ? 'POST' : method,
 				headers,
 				credentials: 'same-origin',
 				body: body === undefined ? undefined : JSON.stringify( body ),
@@ -194,13 +351,13 @@
 
 				try {
 					credential = await navigator.credentials.create( {
-						publicKey: PublicKeyCredential.parseCreationOptionsFromJSON( options ),
+						publicKey: creationOptions( options ),
 					} );
 				} catch ( error ) {
 					throw fromBrowser( error, words, started );
 				}
 
-				return request( 'POST', paths.create, Object.assign( { credential: credential.toJSON(), name }, invite ) );
+				return request( 'POST', paths.create, Object.assign( { credential: asJSON( credential ), name }, invite ) );
 			},
 
 			/**
@@ -233,7 +390,7 @@
 					throw new PasskeyError( 'unsupported', words.unsupported );
 				}
 
-				const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON( await request( 'POST', 'sign-in/options' ) );
+				const publicKey = requestOptions( await request( 'POST', 'sign-in/options' ) );
 				let credential;
 
 				// Autofill waits for the person by design, so only a button press is timed.
@@ -251,7 +408,7 @@
 
 				try {
 					return await request( 'POST', 'sign-in', {
-						credential: credential.toJSON(),
+						credential: asJSON( credential ),
 						remember: !! options.remember,
 						redirect_to: options.redirectTo || '',
 					} );
@@ -282,7 +439,7 @@
 			 * @returns {Promise<object[]>}
 			 */
 			list( user = 0 ) {
-				return request( 'GET', 'passkeys' + ( user ? '?user=' + user : '' ) );
+				return request( 'GET', 'passkeys', undefined, { user } );
 			},
 
 			/**
@@ -305,7 +462,7 @@
 			 * @returns {Promise<object>}
 			 */
 			remove( id, user = 0 ) {
-				return request( 'DELETE', 'passkeys/' + id + ( user ? '?user=' + user : '' ) );
+				return request( 'DELETE', 'passkeys/' + id, undefined, { user } );
 			},
 
 			/**
@@ -316,7 +473,7 @@
 			 * @returns {Promise<object>}
 			 */
 			account( user = 0 ) {
-				return request( 'GET', 'account' + ( user ? '?user=' + user : '' ) );
+				return request( 'GET', 'account', undefined, { user } );
 			},
 
 			/**
@@ -348,13 +505,13 @@
 
 				try {
 					credential = await navigator.credentials.get( {
-						publicKey: PublicKeyCredential.parseRequestOptionsFromJSON( options ),
+						publicKey: requestOptions( options ),
 					} );
 				} catch ( error ) {
 					throw fromBrowser( error, words, started );
 				}
 
-				return request( 'POST', 'account/confirm', { credential: credential.toJSON() } );
+				return request( 'POST', 'account/confirm', { credential: asJSON( credential ) } );
 			},
 
 			/**
@@ -368,5 +525,5 @@
 		};
 	}
 
-	window.SugarCommercePasskeys = { client, supported, autofillAvailable, PasskeyError };
+	window.SugarCommercePasskeys = { client, supported, autofillAvailable, requestOptions, asJSON, PasskeyError };
 }() );

@@ -124,7 +124,7 @@ final class Provider extends Two_Factor_Provider {
 		}
 
 		$context = self::$passkeys->context();
-		Assets::enqueue_script( $context . '-passkeys-two-factor', __FILE__, 'js/two-factor.js' );
+		Assets::enqueue_script( $context . '-passkeys-two-factor', __FILE__, 'js/two-factor.js', array( Scripts::client( $context ) ) );
 		Assets::enqueue_style( $context . '-passkeys', __FILE__, 'css/passkeys.css' );
 
 		$words = array_intersect_key( Scripts::words(), array_flip( array( 'unsupported', 'browser', 'generic', 'working' ) ) );

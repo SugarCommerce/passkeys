@@ -124,7 +124,8 @@ final class Cbor {
 
 			case 3:
 				$text = self::take( $bytes, $offset, $argument );
-				Failure::unless( mb_check_encoding( $text, 'UTF-8' ), Reason::Malformed, 'CBOR: text is not UTF-8' );
+				// PCRE's own check, not mb_check_encoding(): a host without mbstring still decodes.
+				Failure::unless( 1 === preg_match( '//u', $text ), Reason::Malformed, 'CBOR: text is not UTF-8' );
 
 				return array( $text, $offset + $argument );
 

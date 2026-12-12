@@ -193,7 +193,11 @@ final class Passkeys {
 			$this->site = match ( true ) {
 				$site instanceof RelyingParty => $site,
 				is_callable( $site )          => $site(),
-				default                       => RelyingParty::from_url( home_url(), wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) ),
+				default                       => RelyingParty::for_site(
+					array( site_url(), home_url() ),
+					wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
+					is_multisite() ? (string) get_network()?->domain : ''
+				),
 			};
 		}
 

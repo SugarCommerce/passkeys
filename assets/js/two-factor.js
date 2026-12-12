@@ -11,9 +11,10 @@
 ( function () {
 	'use strict';
 
+	const api = window.SugarCommercePasskeys;
 	const box = document.querySelector( '[data-passkeys-two-factor]' );
 
-	if ( ! box ) {
+	if ( ! api || ! box ) {
 		return;
 	}
 
@@ -38,7 +39,7 @@
 		status.classList.toggle( 'is-error', !! error );
 	}
 
-	if ( ! window.PublicKeyCredential || ! PublicKeyCredential.parseRequestOptionsFromJSON ) {
+	if ( ! api.supported() ) {
 		button.disabled = true;
 		say( config.words.unsupported, true );
 
@@ -51,10 +52,10 @@
 
 		try {
 			const credential = await navigator.credentials.get( {
-				publicKey: PublicKeyCredential.parseRequestOptionsFromJSON( config.options ),
+				publicKey: api.requestOptions( config.options ),
 			} );
 
-			field.value = JSON.stringify( credential.toJSON() );
+			field.value = JSON.stringify( api.asJSON( credential ) );
 			form.submit();
 		} catch ( error ) {
 			button.disabled = false;

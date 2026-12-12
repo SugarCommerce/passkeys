@@ -22,9 +22,9 @@ use InvalidArgumentException;
  * whose host is the ID or under it -- so the ID is checked against every
  * origin here, once, rather than discovered on a sign-in that can never
  * work. Origins must be HTTPS; `http://localhost` is the one exception,
- * as it is in browsers.
+ * as it is in browsers. An IP address is never an ID: browsers refuse one.
  *
- *     $site = RelyingParty::from_url( home_url(), get_bloginfo( 'name' ) );
+ *     $site = RelyingParty::for_site( array( site_url(), home_url() ), get_bloginfo( 'name' ) );
  *
  * @since 1.0.0
  */
@@ -73,13 +73,65 @@ final readonly class RelyingParty {
 	 * @throws InvalidArgumentException When it has no host.
 	 */
 	public static function from_url( string $url, string $name ): self {
-		$host = wp_parse_url( $url, PHP_URL_HOST );
+		$host = self::host( $url );
 
-		if ( ! is_string( $host ) || '' === $host ) {
+		if ( '' === $host ) {
 			throw new InvalidArgumentException( esc_html( "Not a site address: {$url}" ) );
 		}
 
-		return new self( strtolower( $host ), $name, array( $url ) );
+		return new self( $host, $name, array( $url ) );
+	}
+
+	/**
+	 * The relying party for a site reached at several addresses: where it
+	 * signs in and where it is read, say (`site_url()` and `home_url()`).
+	 *
+	 * The ID is the domain every address is on, without a leading `www.`:
+	 * `www.example.com` and `example.com` share `example.com`, so a passkey
+	 * outlives the site adding or dropping the `www`, and a login page on
+	 * `wp.example.com` can use the passkeys of `example.com`. `$parent`
+	 * offers a wider domain still -- a network's, for its sub-domain sites
+	 * -- and is taken when every address is on it.
+	 *
+	 * Addresses with nothing in common cannot share passkeys: the first
+	 * address decides, and the others are left out.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string[] $urls   The site's addresses, the one it signs in at first.
+	 * @param string   $name   What a prompt calls the site.
+	 * @param string   $parent A domain to prefer when every address is on it, e.g. a network's.
+	 *
+	 * @return self
+	 *
+	 * @throws InvalidArgumentException When no address has a host.
+	 */
+	public static function for_site( array $urls, string $name, string $parent = '' ): self {
+		$hosts = array();
+
+		foreach ( $urls as $url ) {
+			$host = self::host( (string) $url );
+
+			if ( '' !== $host ) {
+				$hosts[ (string) $url ] = $host;
+			}
+		}
+
+		if ( array() === $hosts ) {
+			throw new InvalidArgumentException( 'A relying party needs a site address.' );
+		}
+
+		$id = self::bare( (string) reset( $hosts ) );
+
+		foreach ( array_merge( array( self::bare( strtolower( $parent ) ) ), array_map( array( self::class, 'bare' ), array_values( $hosts ) ) ) as $domain ) {
+			if ( '' !== $domain && array() === array_filter( $hosts, static fn( string $host ): bool => ! self::on( $host, $domain ) ) ) {
+				$id = $domain;
+
+				break;
+			}
+		}
+
+		return new self( $id, $name, array_keys( array_filter( $hosts, static fn( string $host ): bool => self::on( $host, $id ) ) ) );
 	}
 
 	/**
@@ -119,19 +171,71 @@ final readonly class RelyingParty {
 	private function origin( string $url ): string {
 		$parts  = (array) wp_parse_url( $url );
 		$scheme = strtolower( (string) ( $parts['scheme'] ?? '' ) );
-		$host   = strtolower( (string) ( $parts['host'] ?? '' ) );
+		$host   = self::host( $url );
 		$port   = $parts['port'] ?? null;
 
 		if ( 'https' !== $scheme && ! ( 'http' === $scheme && 'localhost' === $host ) ) {
 			throw new InvalidArgumentException( esc_html( "Passkeys need HTTPS: {$url}" ) );
 		}
 
-		if ( $host !== $this->id && ! str_ends_with( $host, '.' . $this->id ) ) {
+		if ( false !== filter_var( trim( $host, '[]' ), FILTER_VALIDATE_IP ) ) {
+			throw new InvalidArgumentException( esc_html( "Passkeys need a domain name, not an IP address: {$url}" ) );
+		}
+
+		if ( ! self::on( $host, $this->id ) ) {
 			throw new InvalidArgumentException( esc_html( "{$url} is not on {$this->id}" ) );
 		}
 
 		$default = 'https' === $scheme ? 443 : 80;
 
 		return $scheme . '://' . $host . ( null !== $port && $default !== $port ? ':' . $port : '' );
+	}
+
+	/**
+	 * An address's host as a browser reports it: lowercase, and an
+	 * international name in its ASCII form (`xn--`), which is what a
+	 * browser puts in an origin and checks an ID against.
+	 *
+	 * @param string $url An address.
+	 *
+	 * @return string '' when it has none.
+	 */
+	private static function host( string $url ): string {
+		$host = wp_parse_url( $url, PHP_URL_HOST );
+		$host = is_string( $host ) ? strtolower( $host ) : '';
+
+		if ( '' === $host || 1 !== preg_match( '/[^\x20-\x7e]/', $host ) ) {
+			return $host;
+		}
+
+		$ascii = function_exists( 'idn_to_ascii' ) ? idn_to_ascii( $host, IDNA_DEFAULT, INTL_IDNA_VARIANT_UTS46 ) : false;
+
+		return is_string( $ascii ) && '' !== $ascii ? strtolower( $ascii ) : $host;
+	}
+
+	/**
+	 * Whether a host is a domain, or under it.
+	 *
+	 * @param string $host   e.g. `shop.example.com`.
+	 * @param string $domain e.g. `example.com`.
+	 *
+	 * @return bool
+	 */
+	private static function on( string $host, string $domain ): bool {
+		return $host === $domain || str_ends_with( $host, '.' . $domain );
+	}
+
+	/**
+	 * A host without its leading `www.`, where a domain is left to stand
+	 * on: `www.example.com` is `example.com`, `www.com` stays.
+	 *
+	 * @param string $host A host.
+	 *
+	 * @return string
+	 */
+	private static function bare( string $host ): string {
+		$rest = str_starts_with( $host, 'www.' ) ? substr( $host, 4 ) : $host;
+
+		return str_contains( $rest, '.' ) ? $rest : $host;
 	}
 }

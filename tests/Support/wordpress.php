@@ -199,6 +199,14 @@ function home_url( $path = '' ) {
 	return 'https://example.com' . $path;
 }
 
+function site_url( $path = '' ) {
+	return 'https://example.com' . $path;
+}
+
+function is_multisite() {
+	return false;
+}
+
 function get_bloginfo( $show = '' ) {
 	return 'Example';
 }
