@@ -13,6 +13,7 @@ declare( strict_types=1 );
 namespace SugarCommerce\Passkeys\Traits\Passkeys;
 
 use SugarCommerce\Passkeys\Models\Passkey;
+use SugarCommerce\Security\Base64Url;
 use WP_Error;
 use WP_User;
 
@@ -39,6 +40,34 @@ trait Managing {
 	 */
 	public function for_user( int $user_id ): array {
 		return $this->store->for_user( $user_id );
+	}
+
+	/**
+	 * What the browser's password manager should show for this account's
+	 * passkeys, and which of them the site still accepts -- for the WebAuthn
+	 * signals that keep it up to date (signalCurrentUserDetails,
+	 * signalAllAcceptedCredentials). Empty for an account that never had one.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param WP_User $user The account.
+	 *
+	 * @return array{rpId: string, userId: string, name: string, displayName: string, accepted: string[]}|array{}
+	 */
+	public function signals( WP_User $user ): array {
+		$handle = $this->handles->existing( $user->ID );
+
+		if ( '' === $handle || ! $this->available() ) {
+			return array();
+		}
+
+		return array(
+			'rpId'        => $this->site()->id,
+			'userId'      => Base64Url::encode( $handle ),
+			'name'        => $user->user_login,
+			'displayName' => '' !== $user->display_name ? $user->display_name : $user->user_login,
+			'accepted'    => array_map( static fn( Passkey $passkey ): string => $passkey->credential_id, $this->for_user( $user->ID ) ),
+		);
 	}
 
 	/**
@@ -106,7 +135,7 @@ trait Managing {
 			return $passkey;
 		}
 
-		$refused = $this->recently_signed_in();
+		$refused = $this->may_change( $user );
 
 		if ( null !== $refused ) {
 			return $refused;

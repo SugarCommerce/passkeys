@@ -101,6 +101,7 @@ final class Profile {
 			'own'      => $own,
 			'passkeys' => array_map( static fn( Passkey $passkey ): array => $passkey->to_array(), $this->passkeys->for_user( $user->ID ) ),
 			'account'  => $this->passkeys->account( $user ),
+			'signals'  => $own ? $this->passkeys->signals( $user ) : array(),
 			'reauth'   => wp_login_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), true ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Only handed to wp_login_url(), which encodes it.
 			'words'    => Scripts::words(),
 		);

@@ -54,6 +54,8 @@ final class Scripts {
 			'exists'      => __( 'This device already has a passkey for your account.', 'sugarcommerce' ),
 			'browser'     => __( 'The browser could not use a passkey. Please try again.', 'sugarcommerce' ),
 			'blocked'     => __( 'Your browser did not show a passkey prompt. Check that the address bar shows no security warning, as browsers refuse passkeys on a site whose certificate they do not trust, then try again. A password manager extension can also block it.', 'sugarcommerce' ),
+			'confirm'     => __( 'Confirm with a passkey', 'sugarcommerce' ),
+			'confirmed'   => __( 'Confirmed. Now make your change again.', 'sugarcommerce' ),
 			'cancelled'   => __( 'No passkey was used: the prompt was closed or timed out.', 'sugarcommerce' ),
 			'generic'     => __( 'Something went wrong. Please try again.', 'sugarcommerce' ),
 			'working'     => __( 'Waiting for your passkey…', 'sugarcommerce' ),

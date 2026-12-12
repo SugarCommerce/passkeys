@@ -45,11 +45,13 @@ trait SigningIn {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param WP_User|null $user For a second step, the account whose passkeys may answer.
+	 * @param WP_User|null $user        For a second step, the account whose passkeys may answer.
+	 * @param bool|null    $verify_user Require user verification (a face, a fingerprint, a PIN);
+	 *                                  by default only for a whole sign-in, not a second step.
 	 *
 	 * @return array<string, mixed>|WP_Error
 	 */
-	public function request_options( ?WP_User $user = null ): array|WP_Error {
+	public function request_options( ?WP_User $user = null, ?bool $verify_user = null ): array|WP_Error {
 		$limited = $this->limited( 'options' );
 
 		if ( null !== $limited ) {
@@ -68,7 +70,7 @@ trait SigningIn {
 			);
 		}
 
-		return RequestOptions::build( $this->site(), $this->challenges->issue( Challenges::GET, $user?->ID ?? 0 ), $allowed, null === $user );
+		return RequestOptions::build( $this->site(), $this->challenges->issue( Challenges::GET, $user?->ID ?? 0 ), $allowed, $verify_user ?? null === $user );
 	}
 
 	/**
@@ -77,11 +79,13 @@ trait SigningIn {
 	 * @since 1.0.0
 	 *
 	 * @param array<string, mixed>|string $posted The credential, as the browser's toJSON() gave it.
-	 * @param WP_User|null                $user   For a second step, the account it must be.
+	 * @param WP_User|null                $user        For a second step, the account it must be.
+	 * @param bool|null                   $verify_user Require user verification; by default only
+	 *                                                 for a whole sign-in.
 	 *
 	 * @return SignIn|WP_Error
 	 */
-	public function authenticate( array|string $posted, ?WP_User $user = null ): SignIn|WP_Error {
+	public function authenticate( array|string $posted, ?WP_User $user = null, ?bool $verify_user = null ): SignIn|WP_Error {
 		$limited = $this->limited( 'sign_in' );
 
 		if ( null !== $limited ) {
@@ -107,7 +111,7 @@ trait SigningIn {
 
 			$assertion = Authentication::verify(
 				$credential,
-				new Expected( $this->site(), $challenge, null === $user ),
+				new Expected( $this->site(), $challenge, $verify_user ?? null === $user ),
 				$passkey->stored( $this->handles->existing( $owner->ID ) ),
 				$allowed
 			);

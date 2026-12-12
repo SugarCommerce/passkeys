@@ -13,8 +13,11 @@ declare( strict_types=1 );
 namespace SugarCommerce\Passkeys;
 
 use InvalidArgumentException;
+use SugarCommerce\Passkeys\Traits\Passkeys\Confirming;
 use SugarCommerce\Passkeys\Traits\Passkeys\Managing;
+use SugarCommerce\Passkeys\Traits\Passkeys\Notifying;
 use SugarCommerce\Passkeys\Traits\Passkeys\PasskeysOnly;
+use SugarCommerce\Passkeys\Traits\Passkeys\PasswordRule;
 use SugarCommerce\Passkeys\Traits\Passkeys\Registering;
 use SugarCommerce\Passkeys\Traits\Passkeys\Resets;
 use SugarCommerce\Passkeys\Traits\Passkeys\Sessions;
@@ -48,6 +51,7 @@ use WP_Error;
  *  - `passwords` `[ 'mode' => 'allowed'|'personal'|'roles', 'roles' => string[] ]`, or a callable returning it --
  *    whether passwords may be turned off, and for which roles they must be (PasskeysOnly);
  *  - `allow_passwords` bool, or a callable -- every password rule off, for an owner locked out.
+ *  - `notify` false not to email owners when their passkeys, password rule or recovery codes change (Notifying).
  *
  * Hooks, each prefixed with the context:
  *
@@ -71,7 +75,10 @@ final class Passkeys {
 	use Managing;
 	use Sessions;
 	use PasskeysOnly;
+	use PasswordRule;
 	use Resets;
+	use Confirming;
+	use Notifying;
 
 	/**
 	 * The longest name a passkey may have.
@@ -130,6 +137,7 @@ final class Passkeys {
 	public function hooks(): void {
 		add_action( 'deleted_user', array( $this, 'forget_user' ) );
 		$this->guard_passwords();
+		$this->notify_owners();
 	}
 
 	/**

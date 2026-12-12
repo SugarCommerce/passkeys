@@ -152,7 +152,7 @@ trait Registering {
 			return $this->error( 'not_owner', __( 'Only the account holder can add a passkey, from their own device.', 'sugarcommerce' ), 403 );
 		}
 
-		return $this->recently_signed_in();
+		return $this->may_change( $user );
 	}
 
 	/**

@@ -152,6 +152,19 @@ final class Routes {
 			)
 		);
 		$this->route( 'account/recovery-codes', WP_REST_Server::CREATABLE, array( $this, 'recovery_codes' ), $signed_in );
+		$this->route( 'account/confirm/options', WP_REST_Server::CREATABLE, array( $this, 'confirm_options' ), $signed_in );
+		$this->route(
+			'account/confirm',
+			WP_REST_Server::CREATABLE,
+			array( $this, 'confirm' ),
+			$signed_in,
+			array(
+				'credential' => array(
+					'type'     => 'object',
+					'required' => true,
+				),
+			)
+		);
 	}
 
 	/**
@@ -363,6 +376,32 @@ final class Routes {
 		$response->header( 'Cache-Control', 'no-store' );
 
 		return $response;
+	}
+
+	/**
+	 * POST account/confirm/options: a prompt for the caller's own passkeys.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function confirm_options(): WP_REST_Response|WP_Error {
+		return $this->answer( $this->passkeys->confirm_options() );
+	}
+
+	/**
+	 * POST account/confirm: the caller's session confirmed with a passkey.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param WP_REST_Request $request The request.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function confirm( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$confirmed = $this->passkeys->confirm( (array) $request->get_param( 'credential' ) );
+
+		return is_wp_error( $confirmed ) ? $confirmed : new WP_REST_Response( array( 'confirmed' => true ) );
 	}
 
 	/**

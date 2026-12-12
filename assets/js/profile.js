@@ -80,6 +80,21 @@
 			line.append( ' ', el( 'a', { href: config.reauth, textContent: words.reauth } ) );
 		}
 
+		// A change that asks for a passkey first: confirm from a click, then try again.
+		if ( /_passkey_confirm$/.test( code ) ) {
+			line.append(
+				' ',
+				button( words.confirm, async () => {
+					try {
+						await client.confirm();
+						say( words.confirmed );
+					} catch ( failure ) {
+						failed( failure );
+					}
+				}, 'button-small' )
+			);
+		}
+
 		notice.append( el( 'div', { className: 'notice inline notice-' + type }, [ line ] ) );
 	}
 
@@ -329,6 +344,35 @@
 	}
 
 	/**
+	 * Keep the owner's password manager in step with the site: the name it
+	 * shows for their passkeys (a changed email or display name), and which
+	 * of them still work here, so a removed one is hidden. Browsers without
+	 * the signals skip it.
+	 */
+	function signal() {
+		const signals = config.signals;
+
+		if ( ! signals || ! signals.userId || ! window.PublicKeyCredential ) {
+			return;
+		}
+
+		const ignore = () => {};
+
+		PublicKeyCredential.signalCurrentUserDetails?.( {
+			rpId: signals.rpId,
+			userId: signals.userId,
+			name: signals.name,
+			displayName: signals.displayName,
+		} )?.catch( ignore );
+
+		PublicKeyCredential.signalAllAcceptedCredentials?.( {
+			rpId: signals.rpId,
+			userId: signals.userId,
+			allAcceptedCredentialIds: signals.accepted,
+		} )?.catch( ignore );
+	}
+
+	/**
 	 * Draw passkeys only and recovery codes, where the site lets passwords
 	 * be turned off at all.
 	 *
@@ -385,6 +429,11 @@
 			passkeys = await client.list( config.user );
 			draw();
 
+			if ( config.signals && config.signals.userId ) {
+				config.signals.accepted = passkeys.map( ( passkey ) => passkey.credential_id );
+				signal();
+			}
+
 			// A passkey more or fewer changes whether passwords can be turned off.
 			if ( account ) {
 				account = await client.account( config.user );
@@ -427,4 +476,5 @@
 
 	draw();
 	drawAccount();
+	signal();
 }() );

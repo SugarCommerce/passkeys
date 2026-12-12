@@ -87,6 +87,21 @@ in the password box; each works once, and `limit` is asked about it as
 `recovery`. `reset_account( $user_id )` starts an account over, for whoever
 helps someone who lost everything.
 
+Once a password no longer opens an account, a stolen session must not be
+enough to change it: adding or removing a passkey, making recovery codes
+or turning the password back on asks that the session was confirmed in the
+last few minutes -- by signing in with a passkey or a recovery code, or with
+`confirm()` (the profile offers a "Confirm with a passkey" button). When the
+password stops working it is replaced with a random one
+(`{context}_scramble_password`), any reset link dies and every other session
+ends. The owner is emailed about each change (`notify`, and
+`{context}_security_email`). On a multisite network a role counts wherever
+the account has it, as a sign-in cookie from one site opens the others.
+
+The profile also keeps the owner's password manager in step, with the
+WebAuthn signals: the name it shows (after an email or display name
+change), and which passkeys the site still accepts.
+
 ## Without the screens
 
 The verifier works on its own, for a flow of your own:

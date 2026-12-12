@@ -113,21 +113,6 @@ trait PasskeysOnly {
 	}
 
 	/**
-	 * Whether the account's role must use passkeys.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param WP_User $user The account.
-	 *
-	 * @return bool
-	 */
-	public function required( WP_User $user ): bool {
-		$rule = $this->password_rule();
-
-		return 'roles' === $rule['mode'] && array() !== array_intersect( $user->roles, $rule['roles'] );
-	}
-
-	/**
 	 * Whether the account has chosen passkeys only, where it may.
 	 *
 	 * @since 1.0.0
@@ -211,7 +196,7 @@ trait PasskeysOnly {
 			return $this->error( 'not_owner', __( 'You cannot change this account.', 'sugarcommerce' ), 403 );
 		}
 
-		$refused = $this->recently_signed_in();
+		$refused = $this->may_change( $user );
 
 		if ( null !== $refused ) {
 			return $refused;
@@ -251,7 +236,7 @@ trait PasskeysOnly {
 			return $this->error( 'not_owner', __( 'Only the account holder can make their recovery codes.', 'sugarcommerce' ), 403 );
 		}
 
-		$refused = $this->recently_signed_in();
+		$refused = $this->may_change( $user );
 
 		if ( null !== $refused ) {
 			return $refused;
@@ -336,6 +321,15 @@ trait PasskeysOnly {
 		}
 
 		if ( $this->recovery->use( $account->ID, $password ) ) {
+			// The session it makes is a confirmed one: someone who lost every
+			// passkey can still remove them, and make new codes.
+			add_filter(
+				'attach_session_information',
+				static fn( mixed $session, mixed $user_id ): mixed => (int) $user_id === $account->ID ? (array) $session + array( 'confirmed' => time() ) : $session,
+				10,
+				2
+			);
+
 			// The code stood in for the passkey: no second step after it.
 			add_filter(
 				'two_factor_enabled_providers_for_user',
@@ -374,27 +368,54 @@ trait PasskeysOnly {
 	}
 
 	/**
-	 * Close what a password already opened: a reset link still in an inbox,
-	 * and every other signed-in session (one made with a stolen password
-	 * would otherwise outlive the change). The session doing it stays.
+	 * Close what a password already opened, and the password itself.
+	 *
+	 * The password becomes a long random one nobody knows, so one that was
+	 * phished or reused elsewhere is worth nothing even if passwords are
+	 * turned back on: then it is set afresh through a reset link. Any reset
+	 * link still in an inbox dies with it, and every other signed-in session
+	 * ends (one made with a stolen password would otherwise outlive the
+	 * change). The session doing it stays: its cookie, which a new password
+	 * invalidates, is given again for the same session.
 	 *
 	 * @param int $user_id The account.
 	 *
 	 * @return void
 	 */
 	private function passwords_stopped( int $user_id ): void {
-		global $wpdb;
-
-		$wpdb->update( $wpdb->users, array( 'user_activation_key' => '' ), array( 'ID' => $user_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- core keeps the reset key here and has no function to clear it.
-		clean_user_cache( $user_id );
-
+		$mine     = get_current_user_id() === $user_id;
+		$token    = $mine ? wp_get_session_token() : '';
 		$sessions = \WP_Session_Tokens::get_instance( $user_id );
-		$token    = get_current_user_id() === $user_id ? wp_get_session_token() : '';
+		$session  = '' !== $token ? $sessions->get( $token ) : null;
 
-		if ( '' === $token ) {
-			$sessions->destroy_all();
+		/**
+		 * Filter whether the password is replaced with a random one when it
+		 * stops working.
+		 *
+		 * @param bool $scramble Yes, by default.
+		 * @param int  $user_id  The account.
+		 *
+		 * @since 1.0.0
+		 */
+		if ( apply_filters( $this->context . '_scramble_password', true, $user_id ) ) {
+			// Clears the reset key too, and fires core's own wp_set_password action.
+			wp_set_password( wp_generate_password( 64, true, true ), $user_id );
 		} else {
+			global $wpdb;
+
+			$wpdb->update( $wpdb->users, array( 'user_activation_key' => '' ), array( 'ID' => $user_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- core keeps the reset key here and has no function to clear it.
+			clean_user_cache( $user_id );
+		}
+
+		if ( is_array( $session ) ) {
 			$sessions->destroy_others( $token );
+
+			// A session kept for two weeks was a "Remember Me" one.
+			$remember = (int) ( $session['expiration'] ?? 0 ) - (int) ( $session['login'] ?? 0 ) > 2 * DAY_IN_SECONDS;
+
+			wp_set_auth_cookie( $user_id, $remember, is_ssl(), $token );
+		} else {
+			$sessions->destroy_all();
 		}
 	}
 
@@ -407,35 +428,6 @@ trait PasskeysOnly {
 	 */
 	public function only_key(): string {
 		return $this->context . '_passkeys_only';
-	}
-
-	/**
-	 * The site's rule, from the `passwords` setting.
-	 *
-	 * @return array{mode: string, roles: string[]}
-	 */
-	private function password_rule(): array {
-		$rule  = $this->settings['passwords'] ?? array();
-		$rule  = is_callable( $rule ) ? $rule() : $rule;
-		$rule  = is_array( $rule ) ? $rule : array();
-		$mode  = in_array( $rule['mode'] ?? '', array( 'personal', 'roles' ), true ) ? $rule['mode'] : 'allowed';
-		$roles = array_values( array_filter( (array) ( $rule['roles'] ?? array() ), 'is_string' ) );
-
-		return array(
-			'mode'  => $mode,
-			'roles' => $roles,
-		);
-	}
-
-	/**
-	 * Whether every rule is off: the `allow_passwords` setting.
-	 *
-	 * @return bool
-	 */
-	private function override(): bool {
-		$override = $this->settings['allow_passwords'] ?? false;
-
-		return (bool) ( is_callable( $override ) ? $override() : $override );
 	}
 
 	/**

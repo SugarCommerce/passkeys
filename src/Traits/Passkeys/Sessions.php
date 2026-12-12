@@ -45,7 +45,12 @@ trait Sessions {
 	 */
 	public function log_in( SignIn $sign_in, bool $remember = false ): void {
 		$user = $sign_in->user;
-		$mark = static fn( array $session ): array => $session + array( 'passkey' => $sign_in->passkey->id );
+		$mark = static fn( array $session ): array => $session + array_filter(
+			array(
+				'passkey'   => $sign_in->passkey->id,
+				'confirmed' => $sign_in->verified ? time() : 0,
+			)
+		);
 		$skip = static fn(): array => array();
 
 		add_filter( 'attach_session_information', $mark );

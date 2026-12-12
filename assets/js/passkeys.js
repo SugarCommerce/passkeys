@@ -320,6 +320,33 @@
 			},
 
 			/**
+			 * Confirm the signed-in account's session with one of its passkeys,
+			 * before a change that asks for it (`{context}_passkey_confirm`).
+			 * Call it from a click: the browser opens the prompt only then.
+			 *
+			 * @returns {Promise<object>}
+			 */
+			async confirm() {
+				if ( ! supported() ) {
+					throw new PasskeyError( 'unsupported', words.unsupported );
+				}
+
+				const options = await request( 'POST', 'account/confirm/options' );
+				const started = performance.now();
+				let credential;
+
+				try {
+					credential = await navigator.credentials.get( {
+						publicKey: PublicKeyCredential.parseRequestOptionsFromJSON( options ),
+					} );
+				} catch ( error ) {
+					throw fromBrowser( error, words, started );
+				}
+
+				return request( 'POST', 'account/confirm', { credential: credential.toJSON() } );
+			},
+
+			/**
 			 * New recovery codes for the signed-in account, replacing its old ones.
 			 *
 			 * @returns {Promise<{ codes: string[], account: object }>}
