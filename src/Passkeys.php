@@ -52,6 +52,7 @@ use WP_Error;
  * Hooks, each prefixed with the context:
  *
  *  - `_passkey_registered`  ( Passkey, WP_User )
+ *  - `_passkey_signing_in`  ( Passkey, WP_User ) -- just before wp_login, to say how
  *  - `_passkey_signed_in`   ( Passkey, WP_User ) -- after the session is made
  *  - `_passkey_failed`      ( WP_Error, Failure|null ) -- any refused registration or sign-in
  *  - `_passkey_renamed`     ( Passkey, string $was )

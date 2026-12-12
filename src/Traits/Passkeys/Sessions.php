@@ -58,6 +58,8 @@ trait Sessions {
 			add_filter( 'two_factor_enabled_providers_for_user', $skip );
 		}
 
+		// Said before wp_login, so whatever records the sign-in there knows how it was made.
+		do_action( $this->context . '_passkey_signing_in', $sign_in->passkey, $user );
 		do_action( 'wp_login', $user->user_login, $user );
 
 		remove_filter( 'two_factor_enabled_providers_for_user', $skip );
