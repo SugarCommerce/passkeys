@@ -84,9 +84,11 @@ final class ProfileHelp {
 
 		$screen->add_help_tab(
 			array(
-				'id'      => 'sc-passkeys',
-				'title'   => __( 'Passkeys', 'sugarcommerce' ),
-				'content' => implode( '', array_map( static fn( string $text ): string => '<p>' . esc_html( $text ) . '</p>', $paragraphs ) ),
+				'id'       => 'sc-passkeys',
+				'title'    => __( 'Passkeys', 'sugarcommerce' ),
+				// After core's Overview, which stays the tab that opens first.
+				'priority' => 20,
+				'content'  => implode( '', array_map( static fn( string $text ): string => '<p>' . esc_html( $text ) . '</p>', $paragraphs ) ),
 			)
 		);
 	}
