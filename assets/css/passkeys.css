@@ -70,7 +70,7 @@
 }
 
 /* The invite page: one full-width button under the greeting. */
-.login .sc-passkeys-invite .submit {
+#login .sc-passkeys-invite p.submit {
 	margin-top: 20px;
 }
 
