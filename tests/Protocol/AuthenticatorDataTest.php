@@ -21,6 +21,11 @@ use SugarCommerce\Passkeys\Tests\Support\CborWriter;
  */
 final class AuthenticatorDataTest extends TestCase {
 
+	/**
+	 * It reads the fixed part.
+	 *
+	 * @return void
+	 */
 	public function test_it_reads_the_fixed_part(): void {
 		$data = Data::parse( $this->head( Data::USER_PRESENT | Data::BACKUP_ELIGIBLE, 7 ) );
 
@@ -32,6 +37,11 @@ final class AuthenticatorDataTest extends TestCase {
 		$this->assertSame( '', $data->aaguid() );
 	}
 
+	/**
+	 * It reads attested credential data.
+	 *
+	 * @return void
+	 */
 	public function test_it_reads_attested_credential_data(): void {
 		$key  = CborWriter::encode( ( new Authenticator() )->cose() );
 		$data = Data::parse( $this->head( Data::USER_PRESENT | Data::ATTESTED_DATA ) . $this->attested( 'cred', $key ) );
@@ -41,40 +51,80 @@ final class AuthenticatorDataTest extends TestCase {
 		$this->assertSame( Authenticator::AAGUID, $data->aaguid() );
 	}
 
+	/**
+	 * It reads extensions.
+	 *
+	 * @return void
+	 */
 	public function test_it_reads_extensions(): void {
 		$data = Data::parse( $this->head( Data::USER_PRESENT | Data::EXTENSIONS ) . CborWriter::encode( array( 'credProtect' => 2 ) ) );
 
 		$this->assertTrue( $data->has( Data::EXTENSIONS ) );
 	}
 
+	/**
+	 * Under 37 bytes is refused.
+	 *
+	 * @return void
+	 */
 	public function test_under_37_bytes_is_refused(): void {
 		$this->assertRefused( substr( $this->head( Data::USER_PRESENT ), 0, 36 ) );
 	}
 
+	/**
+	 * Bytes after the data are refused.
+	 *
+	 * @return void
+	 */
 	public function test_bytes_after_the_data_are_refused(): void {
 		$this->assertRefused( $this->head( Data::USER_PRESENT ) . "\x00" );
 	}
 
+	/**
+	 * The attested flag without a credential is refused.
+	 *
+	 * @return void
+	 */
 	public function test_the_attested_flag_without_a_credential_is_refused(): void {
 		$this->assertRefused( $this->head( Data::USER_PRESENT | Data::ATTESTED_DATA ) );
 	}
 
+	/**
+	 * A credential without the attested flag is refused.
+	 *
+	 * @return void
+	 */
 	public function test_a_credential_without_the_attested_flag_is_refused(): void {
 		$key = CborWriter::encode( ( new Authenticator() )->cose() );
 
 		$this->assertRefused( $this->head( Data::USER_PRESENT ) . $this->attested( 'cred', $key ) );
 	}
 
+	/**
+	 * The extensions flag without extensions is refused.
+	 *
+	 * @return void
+	 */
 	public function test_the_extensions_flag_without_extensions_is_refused(): void {
 		$this->assertRefused( $this->head( Data::USER_PRESENT | Data::EXTENSIONS ) );
 	}
 
+	/**
+	 * An empty credential ID is refused.
+	 *
+	 * @return void
+	 */
 	public function test_an_empty_credential_id_is_refused(): void {
 		$key = CborWriter::encode( ( new Authenticator() )->cose() );
 
 		$this->assertRefused( $this->head( Data::USER_PRESENT | Data::ATTESTED_DATA ) . $this->attested( '', $key ) );
 	}
 
+	/**
+	 * A credential ID longer than the data is refused.
+	 *
+	 * @return void
+	 */
 	public function test_a_credential_id_longer_than_the_data_is_refused(): void {
 		$this->assertRefused( $this->head( Data::USER_PRESENT | Data::ATTESTED_DATA ) . hex2bin( str_replace( '-', '', Authenticator::AAGUID ) ) . pack( 'n', 64 ) . 'short' );
 	}

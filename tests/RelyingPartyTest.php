@@ -22,6 +22,11 @@ use SugarCommerce\Security\Base64Url;
  */
 final class RelyingPartyTest extends TestCase {
 
+	/**
+	 * From URL takes the host and origin.
+	 *
+	 * @return void
+	 */
 	public function test_from_url_takes_the_host_and_origin(): void {
 		$site = RelyingParty::from_url( 'https://Shop.Example.com/store/', 'Shop' );
 
@@ -30,6 +35,11 @@ final class RelyingPartyTest extends TestCase {
 		$this->assertSame( hash( 'sha256', 'shop.example.com', true ), $site->id_hash() );
 	}
 
+	/**
+	 * A non default port is part of the origin.
+	 *
+	 * @return void
+	 */
 	public function test_a_non_default_port_is_part_of_the_origin(): void {
 		$site = new RelyingParty( 'example.com', 'Ex', array( 'https://example.com:8443/', 'https://example.com:443' ) );
 
@@ -38,28 +48,53 @@ final class RelyingPartyTest extends TestCase {
 		$this->assertFalse( $site->allows( 'https://example.com:8444' ) );
 	}
 
+	/**
+	 * Subdomains may share the parent ID.
+	 *
+	 * @return void
+	 */
 	public function test_subdomains_may_share_the_parent_id(): void {
 		$site = new RelyingParty( 'example.com', 'Ex', array( 'https://example.com', 'https://shop.example.com' ) );
 
 		$this->assertTrue( $site->allows( 'https://shop.example.com' ) );
 	}
 
+	/**
+	 * Localhost may be HTTP.
+	 *
+	 * @return void
+	 */
 	public function test_localhost_may_be_http(): void {
 		$this->assertSame( array( 'http://localhost:8080' ), ( new RelyingParty( 'localhost', 'Dev', array( 'http://localhost:8080' ) ) )->origins );
 	}
 
+	/**
+	 * Plain HTTP is refused.
+	 *
+	 * @return void
+	 */
 	public function test_plain_http_is_refused(): void {
 		$this->expectException( InvalidArgumentException::class );
 
 		new RelyingParty( 'example.com', 'Ex', array( 'http://example.com' ) );
 	}
 
+	/**
+	 * An origin off the ID is refused.
+	 *
+	 * @return void
+	 */
 	public function test_an_origin_off_the_id_is_refused(): void {
 		$this->expectException( InvalidArgumentException::class );
 
 		new RelyingParty( 'example.com', 'Ex', array( 'https://notexample.com' ) );
 	}
 
+	/**
+	 * Creation options ask for a verified discoverable passkey.
+	 *
+	 * @return void
+	 */
 	public function test_creation_options_ask_for_a_verified_discoverable_passkey(): void {
 		$site    = new RelyingParty( 'example.com', 'Ex', array( 'https://example.com' ) );
 		$options = CreationOptions::build( $site, str_repeat( 'c', 32 ), str_repeat( 'h', 64 ), 'jo', 'Jo', array(
@@ -87,6 +122,11 @@ final class RelyingPartyTest extends TestCase {
 		);
 	}
 
+	/**
+	 * Request options default to any passkey verified.
+	 *
+	 * @return void
+	 */
 	public function test_request_options_default_to_any_passkey_verified(): void {
 		$site    = new RelyingParty( 'example.com', 'Ex', array( 'https://example.com' ) );
 		$options = RequestOptions::build( $site, str_repeat( 'c', 32 ) );
@@ -96,6 +136,11 @@ final class RelyingPartyTest extends TestCase {
 		$this->assertSame( 'example.com', $options['rpId'] );
 	}
 
+	/**
+	 * Providers are named from the list.
+	 *
+	 * @return void
+	 */
 	public function test_providers_are_named_from_the_list(): void {
 		$this->assertSame( 'Apple Passwords', Providers::name( 'FBFC3007-154E-4ECC-8C0B-6E020557D7BD' ) );
 		$this->assertSame( '', Providers::name( '00000000-0000-0000-0000-000000000000' ) );

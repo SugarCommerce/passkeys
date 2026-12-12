@@ -52,6 +52,11 @@ final class RecordedTest extends TestCase {
 		);
 	}
 
+	/**
+	 * A recorded registration verifies.
+	 *
+	 * @return void
+	 */
 	#[DataProvider( 'registrations' )]
 	public function test_a_recorded_registration_verifies( string $name, Algorithm $algorithm ): void {
 		$vector  = self::vector( $name );
@@ -60,6 +65,11 @@ final class RecordedTest extends TestCase {
 		$this->assertSame( $algorithm, $passkey->algorithm );
 	}
 
+	/**
+	 * A recorded registration fails for another challenge.
+	 *
+	 * @return void
+	 */
 	#[DataProvider( 'registrations' )]
 	public function test_a_recorded_registration_fails_for_another_challenge( string $name, Algorithm $algorithm ): void {
 		$vector              = self::vector( $name );
@@ -70,6 +80,11 @@ final class RecordedTest extends TestCase {
 		Registration::verify( Credential::from_array( self::with_attested_id( $vector['response'] ) ), $this->expected( $vector ) );
 	}
 
+	/**
+	 * A recorded unverified registration fails when verification is required.
+	 *
+	 * @return void
+	 */
 	public function test_a_recorded_unverified_registration_fails_when_verification_is_required(): void {
 		$vector       = self::vector( 'tpm-rsa' );
 		$vector['uv'] = true;
@@ -79,6 +94,11 @@ final class RecordedTest extends TestCase {
 		Registration::verify( Credential::from_array( self::with_attested_id( $vector['response'] ) ), $this->expected( $vector ) );
 	}
 
+	/**
+	 * A recorded sign in verifies.
+	 *
+	 * @return void
+	 */
 	public function test_a_recorded_sign_in_verifies(): void {
 		$vector    = self::vector( 'assertion' );
 		$assertion = $this->sign_in( $vector, $vector['counter'] );
@@ -86,12 +106,22 @@ final class RecordedTest extends TestCase {
 		$this->assertSame( 144, $assertion->sign_count );
 	}
 
+	/**
+	 * A recorded first sign in with no counter verifies.
+	 *
+	 * @return void
+	 */
 	public function test_a_recorded_first_sign_in_with_no_counter_verifies(): void {
 		$vector = self::vector( 'assertion-first-use' );
 
 		$this->assertSame( 0, $this->sign_in( $vector, 0 )->sign_count );
 	}
 
+	/**
+	 * A recorded sign in is a clone once its counter is seen.
+	 *
+	 * @return void
+	 */
 	public function test_a_recorded_sign_in_is_a_clone_once_its_counter_is_seen(): void {
 		$vector = self::vector( 'assertion' );
 
@@ -100,6 +130,11 @@ final class RecordedTest extends TestCase {
 		$this->sign_in( $vector, 144 );
 	}
 
+	/**
+	 * A recorded signature fails under another key.
+	 *
+	 * @return void
+	 */
 	public function test_a_recorded_signature_fails_under_another_key(): void {
 		$vector              = self::vector( 'assertion' );
 		$vector['publicKey'] = self::vector( 'assertion-first-use' )['publicKey'];

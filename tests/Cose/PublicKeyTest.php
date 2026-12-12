@@ -40,6 +40,11 @@ final class PublicKeyTest extends TestCase {
 		return $all;
 	}
 
+	/**
+	 * It verifies its own signatures only.
+	 *
+	 * @return void
+	 */
 	#[DataProvider( 'algorithms' )]
 	public function test_it_verifies_its_own_signatures_only( Algorithm $algorithm ): void {
 		$device = new Authenticator( $algorithm );
@@ -53,6 +58,11 @@ final class PublicKeyTest extends TestCase {
 		$this->assertFalse( $key->verify( 'signed', random_bytes( 64 ) ) );
 	}
 
+	/**
+	 * Type and algorithm must agree.
+	 *
+	 * @return void
+	 */
 	public function test_type_and_algorithm_must_agree(): void {
 		$cose    = ( new Authenticator( Algorithm::ES256 ) )->cose();
 		$cose[3] = -257;
@@ -60,6 +70,11 @@ final class PublicKeyTest extends TestCase {
 		$this->assertRefused( Reason::BadKey, $cose );
 	}
 
+	/**
+	 * ES256 needs p256.
+	 *
+	 * @return void
+	 */
 	public function test_es256_needs_p256(): void {
 		$cose     = ( new Authenticator( Algorithm::ES256 ) )->cose();
 		$cose[-1] = 2;
@@ -67,6 +82,11 @@ final class PublicKeyTest extends TestCase {
 		$this->assertRefused( Reason::BadKey, $cose );
 	}
 
+	/**
+	 * A point off the curve is refused.
+	 *
+	 * @return void
+	 */
 	public function test_a_point_off_the_curve_is_refused(): void {
 		$cose     = ( new Authenticator( Algorithm::ES256 ) )->cose();
 		$y        = $cose[-3]->bytes;
@@ -76,6 +96,11 @@ final class PublicKeyTest extends TestCase {
 		$this->assertRefused( Reason::BadKey, $cose );
 	}
 
+	/**
+	 * Coordinates are 32 bytes.
+	 *
+	 * @return void
+	 */
 	public function test_coordinates_are_32_bytes(): void {
 		$cose     = ( new Authenticator( Algorithm::ES256 ) )->cose();
 		$cose[-2] = new ByteString( substr( $cose[-2]->bytes, 1 ) );
@@ -83,6 +108,11 @@ final class PublicKeyTest extends TestCase {
 		$this->assertRefused( Reason::BadKey, $cose );
 	}
 
+	/**
+	 * Coordinates are bytes not text.
+	 *
+	 * @return void
+	 */
 	public function test_coordinates_are_bytes_not_text(): void {
 		$cose     = ( new Authenticator( Algorithm::ES256 ) )->cose();
 		$cose[-2] = str_repeat( 'a', 32 );
@@ -90,6 +120,11 @@ final class PublicKeyTest extends TestCase {
 		$this->assertRefused( Reason::BadKey, $cose );
 	}
 
+	/**
+	 * A private key is refused.
+	 *
+	 * @return void
+	 */
 	#[DataProvider( 'algorithms' )]
 	public function test_a_private_key_is_refused( Algorithm $algorithm ): void {
 		$cose = ( new Authenticator( $algorithm ) )->cose();
@@ -98,6 +133,11 @@ final class PublicKeyTest extends TestCase {
 		$this->assertRefused( Reason::BadKey, $cose );
 	}
 
+	/**
+	 * EdDSA needs ed25519.
+	 *
+	 * @return void
+	 */
 	public function test_eddsa_needs_ed25519(): void {
 		$cose     = ( new Authenticator( Algorithm::EdDSA ) )->cose();
 		$cose[-1] = 7; // Ed448.
@@ -105,6 +145,11 @@ final class PublicKeyTest extends TestCase {
 		$this->assertRefused( Reason::UnsupportedAlgorithm, $cose );
 	}
 
+	/**
+	 * Rsa under 2048 bits is refused.
+	 *
+	 * @return void
+	 */
 	public function test_rsa_under_2048_bits_is_refused(): void {
 		$key  = openssl_pkey_new(
 			array(
@@ -123,6 +168,11 @@ final class PublicKeyTest extends TestCase {
 		$this->assertRefused( Reason::BadKey, $cose );
 	}
 
+	/**
+	 * Rsa exponent must be odd and not one.
+	 *
+	 * @return void
+	 */
 	public function test_rsa_exponent_must_be_odd_and_not_one(): void {
 		foreach ( array( "\x01", "\x01\x00\x00", '' ) as $e ) {
 			$cose     = ( new Authenticator( Algorithm::RS256 ) )->cose();
@@ -132,6 +182,11 @@ final class PublicKeyTest extends TestCase {
 		}
 	}
 
+	/**
+	 * An unknown algorithm is unsupported.
+	 *
+	 * @return void
+	 */
 	public function test_an_unknown_algorithm_is_unsupported(): void {
 		$this->assertRefused( Reason::UnsupportedAlgorithm, array(
 			1 => 2,
@@ -139,6 +194,11 @@ final class PublicKeyTest extends TestCase {
 		) );
 	}
 
+	/**
+	 * No algorithm is refused.
+	 *
+	 * @return void
+	 */
 	public function test_no_algorithm_is_refused(): void {
 		$cose = ( new Authenticator() )->cose();
 		unset( $cose[3] );

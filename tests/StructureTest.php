@@ -28,6 +28,11 @@ final class StructureTest extends TestCase {
 	/** Worth a look: split it if it does more than one job. */
 	private const int WARN = 500;
 
+	/**
+	 * No file in src is over the limit.
+	 *
+	 * @return void
+	 */
 	public function test_no_file_in_src_is_over_the_limit(): void {
 		$over = array();
 		$long = array();

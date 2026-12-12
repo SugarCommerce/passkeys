@@ -69,11 +69,21 @@ final class TwoFactorTest extends TestCase {
 		$_POST[ Provider::FIELD ] = addslashes( (string) json_encode( $posted ) );
 	}
 
+	/**
+	 * Clean up.
+	 *
+	 * @return void
+	 */
 	protected function tearDown(): void {
 		unset( $_POST[ Provider::FIELD ] );
 		parent::tearDown();
 	}
 
+	/**
+	 * It is offered under a key that survives user meta.
+	 *
+	 * @return void
+	 */
 	public function test_it_is_offered_under_a_key_that_survives_user_meta(): void {
 		$integration = new TwoFactor( $this->passkeys );
 		$integration->hooks();
@@ -85,6 +95,11 @@ final class TwoFactorTest extends TestCase {
 		$this->assertSame( 'test_passkey', Provider::get_instance()->get_key() );
 	}
 
+	/**
+	 * It is available only to an account with a passkey.
+	 *
+	 * @return void
+	 */
 	public function test_it_is_available_only_to_an_account_with_a_passkey(): void {
 		$this->registered( 1 );
 
@@ -92,6 +107,11 @@ final class TwoFactorTest extends TestCase {
 		$this->assertFalse( $this->provider()->is_available_for_user( ts_user( 2 ) ) );
 	}
 
+	/**
+	 * It stands down where passkeys cannot work.
+	 *
+	 * @return void
+	 */
 	public function test_it_stands_down_where_passkeys_cannot_work(): void {
 		$this->registered( 1 );
 		$this->assertTrue( $this->provider()->is_available_for_user( ts_user( 1 ) ) );
@@ -102,6 +122,11 @@ final class TwoFactorTest extends TestCase {
 		$this->assertFalse( $this->provider()->is_available_for_user( ts_user( 1 ) ) );
 	}
 
+	/**
+	 * The accounts passkey passes without verifying the person.
+	 *
+	 * @return void
+	 */
 	public function test_the_accounts_passkey_passes_without_verifying_the_person(): void {
 		$device = $this->registered( 1 );
 		$this->post( $device, 1, array( 'flags' => Data::USER_PRESENT ) );
@@ -109,6 +134,11 @@ final class TwoFactorTest extends TestCase {
 		$this->assertTrue( $this->provider()->validate_authentication( ts_user( 1 ) ) );
 	}
 
+	/**
+	 * Another accounts passkey does not.
+	 *
+	 * @return void
+	 */
 	public function test_another_accounts_passkey_does_not(): void {
 		$this->registered( 1 );
 		$other = $this->registered( 2 );
@@ -117,6 +147,11 @@ final class TwoFactorTest extends TestCase {
 		$this->assertFalse( $this->provider()->validate_authentication( ts_user( 1 ) ) );
 	}
 
+	/**
+	 * An answer counts once.
+	 *
+	 * @return void
+	 */
 	public function test_an_answer_counts_once(): void {
 		$device = $this->registered( 1 );
 		$this->post( $device, 1 );
@@ -125,6 +160,11 @@ final class TwoFactorTest extends TestCase {
 		$this->assertFalse( $this->provider()->validate_authentication( ts_user( 1 ) ) );
 	}
 
+	/**
+	 * Nothing posted is a failure.
+	 *
+	 * @return void
+	 */
 	public function test_nothing_posted_is_a_failure(): void {
 		$this->registered( 1 );
 

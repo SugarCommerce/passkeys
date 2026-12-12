@@ -62,11 +62,21 @@ final class CborTest extends TestCase {
 		);
 	}
 
+	/**
+	 * It reads the RFC examples.
+	 *
+	 * @return void
+	 */
 	#[DataProvider( 'rfc_examples' )]
 	public function test_it_reads_the_rfc_examples( string $hex, mixed $expected ): void {
 		$this->assertSame( $expected, Cbor::decode( hex2bin( $hex ) ) );
 	}
 
+	/**
+	 * Bytes and text stay apart.
+	 *
+	 * @return void
+	 */
 	public function test_bytes_and_text_stay_apart(): void {
 		$value = Cbor::decode( hex2bin( '4401020304' ) );
 
@@ -74,6 +84,11 @@ final class CborTest extends TestCase {
 		$this->assertSame( "\x01\x02\x03\x04", $value->bytes );
 	}
 
+	/**
+	 * Decode first says where the value ended.
+	 *
+	 * @return void
+	 */
 	public function test_decode_first_says_where_the_value_ended(): void {
 		[ $value, $end ] = Cbor::decode_first( hex2bin( '0102' ) );
 
@@ -111,6 +126,11 @@ final class CborTest extends TestCase {
 		);
 	}
 
+	/**
+	 * It refuses.
+	 *
+	 * @return void
+	 */
 	#[DataProvider( 'refused' )]
 	public function test_it_refuses( string $hex ): void {
 		try {
@@ -124,6 +144,11 @@ final class CborTest extends TestCase {
 		$this->fail( 'Decoded ' . $hex );
 	}
 
+	/**
+	 * Nesting is capped.
+	 *
+	 * @return void
+	 */
 	public function test_nesting_is_capped(): void {
 		$deep = 1;
 

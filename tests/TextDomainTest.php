@@ -48,6 +48,11 @@ final class TextDomainTest extends TestCase {
 	 */
 	private const CORE_STRINGS = array( "'put your unique phrase here'" );
 
+	/**
+	 * Every string is in the sugarcommerce domain.
+	 *
+	 * @return void
+	 */
 	public function test_every_string_is_in_the_sugarcommerce_domain(): void {
 		$calls = 0;
 		$wrong = array();

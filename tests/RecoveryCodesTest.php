@@ -30,6 +30,11 @@ final class RecoveryCodesTest extends TestCase {
 		$this->codes = new RecoveryCodes( 'test' );
 	}
 
+	/**
+	 * It makes ten distinct codes and keeps only hashes.
+	 *
+	 * @return void
+	 */
 	public function test_it_makes_ten_distinct_codes_and_keeps_only_hashes(): void {
 		$made = $this->codes->generate( 7 );
 
@@ -48,6 +53,11 @@ final class RecoveryCodesTest extends TestCase {
 		}
 	}
 
+	/**
+	 * A code works once.
+	 *
+	 * @return void
+	 */
 	public function test_a_code_works_once(): void {
 		$made = $this->codes->generate( 7 );
 
@@ -56,6 +66,11 @@ final class RecoveryCodesTest extends TestCase {
 		$this->assertFalse( $this->codes->use( 7, $made[3] ) );
 	}
 
+	/**
+	 * It reads a code however it is typed.
+	 *
+	 * @return void
+	 */
 	public function test_it_reads_a_code_however_it_is_typed(): void {
 		$made = $this->codes->generate( 7 );
 
@@ -63,6 +78,11 @@ final class RecoveryCodesTest extends TestCase {
 		$this->assertTrue( $this->codes->use( 7, str_replace( '-', '', $made[1] ) ) );
 	}
 
+	/**
+	 * It refuses another accounts code and anything not a code.
+	 *
+	 * @return void
+	 */
 	public function test_it_refuses_another_accounts_code_and_anything_not_a_code(): void {
 		$mine   = $this->codes->generate( 7 );
 		$theirs = $this->codes->generate( 8 );
@@ -75,6 +95,11 @@ final class RecoveryCodesTest extends TestCase {
 		$this->assertSame( RecoveryCodes::COUNT, $this->codes->remaining( 7 ) );
 	}
 
+	/**
+	 * New codes replace the old ones.
+	 *
+	 * @return void
+	 */
 	public function test_new_codes_replace_the_old_ones(): void {
 		$old = $this->codes->generate( 7 );
 		$new = $this->codes->generate( 7 );

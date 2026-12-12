@@ -22,6 +22,11 @@ final class ManagingTest extends TestCase {
 
 	use Engine;
 
+	/**
+	 * Rename.
+	 *
+	 * @return void
+	 */
 	public function test_rename(): void {
 		$passkey = $this->add( ts_user( 1, true ), new Authenticator(), 'Old' );
 		$renamed = $this->passkeys->rename( 1, $passkey->id, 'New' );
@@ -30,6 +35,11 @@ final class ManagingTest extends TestCase {
 		$this->assertSame( array( array( $renamed, 'Old' ) ), ts_fired( 'test_passkey_renamed' ) );
 	}
 
+	/**
+	 * Another accounts passkey is not there.
+	 *
+	 * @return void
+	 */
 	public function test_another_accounts_passkey_is_not_there(): void {
 		$passkey = $this->add( ts_user( 1, true ), new Authenticator() );
 
@@ -38,6 +48,11 @@ final class ManagingTest extends TestCase {
 		$this->assertCount( 1, $this->passkeys->for_user( 1 ) );
 	}
 
+	/**
+	 * Counts passkeys for a page of accounts.
+	 *
+	 * @return void
+	 */
 	public function test_counts_passkeys_for_a_page_of_accounts(): void {
 		$this->add( ts_user( 1, true ), new Authenticator() );
 		$this->add( ts_user( 1, true ), new Authenticator() );
@@ -48,6 +63,11 @@ final class ManagingTest extends TestCase {
 		$this->assertSame( 0, $counts[2] ?? 0 );
 	}
 
+	/**
+	 * Remove.
+	 *
+	 * @return void
+	 */
 	public function test_remove(): void {
 		$user    = ts_user( 1, true );
 		$passkey = $this->add( $user, new Authenticator() );
@@ -57,6 +77,11 @@ final class ManagingTest extends TestCase {
 		$this->assertCount( 1, ts_fired( 'test_passkey_removed' ) );
 	}
 
+	/**
+	 * Removing needs a recent sign in.
+	 *
+	 * @return void
+	 */
 	public function test_removing_needs_a_recent_sign_in(): void {
 		$user                  = ts_user( 1, true );
 		$passkey               = $this->add( $user, new Authenticator() );
@@ -65,6 +90,11 @@ final class ManagingTest extends TestCase {
 		$this->assertError( 'test_passkey_reauth', $this->passkeys->remove( $user, $passkey->id ) );
 	}
 
+	/**
+	 * Removing ends the sessions it made but not this one.
+	 *
+	 * @return void
+	 */
 	public function test_removing_ends_the_sessions_it_made_but_not_this_one(): void {
 		$user    = ts_user( 1, true );
 		$passkey = $this->add( $user, new Authenticator() );
@@ -86,6 +116,11 @@ final class ManagingTest extends TestCase {
 		$this->assertSame( array( 'laptop', 'other', $current ), array_keys( get_user_meta( 1, 'session_tokens', true ) ) );
 	}
 
+	/**
+	 * A deleted account takes its passkeys and handle.
+	 *
+	 * @return void
+	 */
 	public function test_a_deleted_account_takes_its_passkeys_and_handle(): void {
 		$this->add( ts_user( 1, true ), new Authenticator() );
 		$this->passkeys->hooks();

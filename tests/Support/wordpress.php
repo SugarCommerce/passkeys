@@ -75,6 +75,13 @@ class WP_Error {
 	public array $errors     = array();
 	public array $error_data = array();
 
+	/**
+	 * An error, as core's WP_Error holds one.
+	 *
+	 * @param string $code    The code.
+	 * @param string $message The sentence.
+	 * @param mixed  $data    Anything with it.
+	 */
 	public function __construct( $code = '', $message = '', $data = '' ) {
 		if ( '' !== $code ) {
 			$this->errors[ $code ][] = $message;
@@ -85,14 +92,29 @@ class WP_Error {
 		}
 	}
 
+	/**
+	 * The code.
+	 *
+	 * @return string
+	 */
 	public function get_error_code() {
 		return array_key_first( $this->errors ) ?? '';
 	}
 
+	/**
+	 * The sentence.
+	 *
+	 * @return string
+	 */
 	public function get_error_message() {
 		return $this->errors[ $this->get_error_code() ][0] ?? '';
 	}
 
+	/**
+	 * What came with it.
+	 *
+	 * @return mixed
+	 */
 	public function get_error_data() {
 		return $this->error_data[ $this->get_error_code() ] ?? null;
 	}
@@ -107,6 +129,13 @@ class WP_Session_Tokens {
 		return new self();
 	}
 
+	/**
+	 * A session by its token.
+	 *
+	 * @param string $token The token.
+	 *
+	 * @return array<string, mixed>|null
+	 */
 	public function get( $token ) {
 		return '' === $token || array() === $GLOBALS['ts_session'] ? null : $GLOBALS['ts_session'];
 	}
