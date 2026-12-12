@@ -53,6 +53,7 @@ final class Login {
 	 */
 	public function hooks(): void {
 		add_action( 'login_init', array( $this, 'decide' ) );
+		add_action( 'init', array( $this, 'register_style' ), 5 );
 	}
 
 	/**
@@ -80,7 +81,30 @@ final class Login {
 	}
 
 	/**
-	 * Load the script and styles.
+	 * Register the stylesheet early, for a block to name.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function register_style(): void {
+		Assets::register_style( $this->style_handle(), __FILE__, 'css/passkeys.css' );
+	}
+
+	/**
+	 * The stylesheet's handle, `{context}-passkeys`: a block names it in its
+	 * block.json `style`, so the editor's canvas has it too.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string
+	 */
+	public function style_handle(): string {
+		return $this->context . '-passkeys';
+	}
+
+	/**
+	 * The button's script and the stylesheet.
 	 *
 	 * @since 1.0.0
 	 *
@@ -90,7 +114,7 @@ final class Login {
 		$client = Scripts::client( $this->context );
 
 		Assets::enqueue_script( $this->context . '-passkeys-login', __FILE__, 'js/login.js', array( $client ) );
-		Assets::enqueue_style( $this->context . '-passkeys', __FILE__, 'css/passkeys.css' );
+		Assets::enqueue_style( $this->style_handle(), __FILE__, 'css/passkeys.css' );
 	}
 
 	/**

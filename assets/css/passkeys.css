@@ -167,6 +167,6 @@
 	width: 100%;
 }
 
-:where( .sc-passkeys-form .sc-passkeys-login__button ) {
+:where( .sc-passkeys-form .sc-passkeys-login__button, .sc-passkeys-form__submit button ) {
 	width: 100%;
 }
