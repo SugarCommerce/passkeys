@@ -194,7 +194,8 @@ trait Notifying {
 
 	/**
 	 * A yes-or-no setting: a bool, or a callable answering one, asked now
-	 * with the account and the change (`registered`, `removed`, ...).
+	 * with the account and the change (`added`, `removed`, `passwords_off`,
+	 * `passwords_on`, `codes_made`, `code_used`, `reset`).
 	 *
 	 * @param string  $key     The setting.
 	 * @param bool    $default When it is not set.
