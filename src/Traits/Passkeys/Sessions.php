@@ -90,7 +90,7 @@ trait Sessions {
 		if ( 0 === $me || $login < time() - $window ) {
 			return $this->error(
 				'reauth',
-				__( 'For your security, please sign in again before changing your passkeys.', 'sugarcommerce' ),
+				__( 'Passkeys can only be changed within a few minutes of signing in. Sign in once more to confirm it is you.', 'sugarcommerce' ),
 				401
 			);
 		}

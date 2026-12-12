@@ -69,7 +69,7 @@ final class Scripts {
 			'synced'      => __( 'Synced passkey', 'sugarcommerce' ),
 			'device'      => __( 'On one device', 'sugarcommerce' ),
 			'none'        => __( 'No passkeys yet.', 'sugarcommerce' ),
-			'reauth'      => __( 'Sign in again', 'sugarcommerce' ),
+			'reauth'      => __( 'Confirm it is you', 'sugarcommerce' ),
 		);
 	}
 }

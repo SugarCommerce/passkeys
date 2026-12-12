@@ -116,10 +116,13 @@ final class Profile {
 			</p>
 
 			<?php if ( $own ) : ?>
-				<div class="sc-passkeys-profile__add" hidden>
-					<label for="sc-passkey-name"><?php esc_html_e( 'Passkey name', 'sugarcommerce' ); ?></label>
-					<input type="text" id="sc-passkey-name" class="input" maxlength="<?php echo (int) Passkeys::MAX_NAME; ?>" placeholder="<?php esc_attr_e( 'e.g. MacBook, iPhone, YubiKey', 'sugarcommerce' ); ?>" autocomplete="off">
-					<button type="button" class="button button-secondary sc-passkeys-profile__add-button"><?php esc_html_e( 'Add a passkey', 'sugarcommerce' ); ?></button>
+				<div class="sc-passkeys-profile__add form-wrap" hidden>
+					<div class="form-field sc-passkeys-profile__field">
+						<label for="sc-passkey-name"><?php esc_html_e( 'New Passkey Name', 'sugarcommerce' ); ?></label>
+						<input type="text" size="30" id="sc-passkey-name" class="input" maxlength="<?php echo (int) Passkeys::MAX_NAME; ?>" aria-describedby="sc-passkey-name-description" autocomplete="off" spellcheck="false">
+						<p class="description" id="sc-passkey-name-description"><?php esc_html_e( 'Optional. Leave it blank to name it after your device or password manager.', 'sugarcommerce' ); ?></p>
+					</div>
+					<button type="button" class="button button-secondary sc-passkeys-profile__add-button"><?php esc_html_e( 'Add Passkey', 'sugarcommerce' ); ?></button>
 				</div>
 				<p class="sc-passkeys-profile__unsupported description" hidden><?php esc_html_e( 'This browser cannot make passkeys. Try a current version of Safari, Chrome, Edge or Firefox.', 'sugarcommerce' ); ?></p>
 			<?php endif; ?>
@@ -127,18 +130,28 @@ final class Profile {
 			<div class="sc-passkeys-profile__notice" role="status" aria-live="polite"></div>
 
 			<table class="wp-list-table widefat fixed striped table-view-list sc-passkeys-profile__list">
-				<thead>
-					<tr>
-						<th scope="col" class="column-primary"><?php esc_html_e( 'Name', 'sugarcommerce' ); ?></th>
-						<th scope="col"><?php esc_html_e( 'Kept in', 'sugarcommerce' ); ?></th>
-						<th scope="col"><?php esc_html_e( 'Added', 'sugarcommerce' ); ?></th>
-						<th scope="col"><?php esc_html_e( 'Last used', 'sugarcommerce' ); ?></th>
-						<th scope="col" class="sc-passkeys-profile__actions"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'sugarcommerce' ); ?></span></th>
-					</tr>
-				</thead>
+				<thead><?php self::columns(); ?></thead>
 				<tbody></tbody>
+				<tfoot><?php self::columns(); ?></tfoot>
 			</table>
 		</div>
+		<?php
+	}
+
+	/**
+	 * The column headings, printed above the list and again below it.
+	 *
+	 * @return void
+	 */
+	private static function columns(): void {
+		?>
+		<tr>
+			<th scope="col" class="column-primary"><?php esc_html_e( 'Name', 'sugarcommerce' ); ?></th>
+			<th scope="col"><?php esc_html_e( 'Kept In', 'sugarcommerce' ); ?></th>
+			<th scope="col"><?php esc_html_e( 'Created', 'sugarcommerce' ); ?></th>
+			<th scope="col"><?php esc_html_e( 'Last Used', 'sugarcommerce' ); ?></th>
+			<th scope="col" class="sc-passkeys-profile__actions"><?php esc_html_e( 'Manage', 'sugarcommerce' ); ?></th>
+		</tr>
 		<?php
 	}
 }

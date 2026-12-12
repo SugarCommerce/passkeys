@@ -41,41 +41,30 @@
 	margin: 12px 0 0;
 }
 
-/* Profile: the add row, and a narrow actions column. */
+/* Profile: laid out as Application Passwords is, above it. */
 :where( .sc-passkeys-profile__add ) {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
-	margin: 0 0 16px;
+	margin: 0 0 36px;
 }
 
 :where( .sc-passkeys-profile__add[hidden] ) {
 	display: none;
 }
 
-:where( .sc-passkeys-profile__add label ) {
+:where( .sc-passkeys-profile__field ) {
+	max-width: 25em;
+}
+
+:where( .sc-passkeys-profile__field label ) {
 	font-weight: 600;
 }
 
-:where( .sc-passkeys-profile__add input ) {
-	width: 20em;
-	max-width: 100%;
-}
-
-:where( .sc-passkeys-profile__list ) {
-	max-width: 1200px;
-}
-
 :where( .sc-passkeys-profile__actions ) {
-	width: 12em;
-	text-align: right;
+	width: 14em;
 }
 
 :where( .sc-passkeys-profile__notice .notice ) {
-	margin: 0 0 16px;
-	max-width: 1200px;
-	box-sizing: border-box;
+	margin: 0 0 20px;
+	word-wrap: break-word;
 }
 
 /* Two Factor's passkey step. */

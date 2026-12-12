@@ -125,10 +125,12 @@
 			actions = [ save, ' ', cancel ];
 			queueMicrotask( () => input.focus() );
 		} else {
-			const rename = el( 'button', { type: 'button', className: 'button-link', textContent: words.rename } );
+			const rename = el( 'button', { type: 'button', className: 'button', textContent: words.rename } );
+			rename.setAttribute( 'aria-label', words.rename + ' "' + passkey.name + '"' );
 			rename.addEventListener( 'click', () => draw( passkey.id ) );
 
-			const remove = el( 'button', { type: 'button', className: 'button-link button-link-delete', textContent: words.remove } );
+			const remove = el( 'button', { type: 'button', className: 'button delete', textContent: words.remove } );
+			remove.setAttribute( 'aria-label', words.remove + ' "' + passkey.name + '"' );
 			remove.addEventListener( 'click', () => {
 				if ( window.confirm( words.confirm ) ) {
 					run( () => client.remove( passkey.id, config.user ), words.removed );
@@ -136,7 +138,7 @@
 			} );
 
 			name    = [ el( 'strong', { textContent: passkey.name } ) ];
-			actions = [ rename, ' | ', remove ];
+			actions = [ rename, ' ', remove ];
 		}
 
 		return el( 'tr', {}, [
