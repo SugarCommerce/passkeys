@@ -51,7 +51,7 @@ final class Failure extends RuntimeException {
 	 */
 	public static function unless( bool $holds, Reason $reason, string $detail = '' ): void {
 		if ( ! $holds ) {
-			throw new self( $reason, $detail );
+			throw new self( $reason, $detail ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- a Failure is logged and answered with a fixed sentence, never printed.
 		}
 	}
 }

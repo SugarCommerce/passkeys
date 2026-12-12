@@ -85,7 +85,7 @@ final class PublicKeyTest extends TestCase {
 
 	public function test_coordinates_are_bytes_not_text(): void {
 		$cose     = ( new Authenticator( Algorithm::ES256 ) )->cose();
-		$cose[-2] = str_repeat( "a", 32 );
+		$cose[-2] = str_repeat( 'a', 32 );
 
 		$this->assertRefused( Reason::BadKey, $cose );
 	}
@@ -133,7 +133,10 @@ final class PublicKeyTest extends TestCase {
 	}
 
 	public function test_an_unknown_algorithm_is_unsupported(): void {
-		$this->assertRefused( Reason::UnsupportedAlgorithm, array( 1 => 2, 3 => -35 ) );
+		$this->assertRefused( Reason::UnsupportedAlgorithm, array(
+			1 => 2,
+			3 => -35,
+		) );
 	}
 
 	public function test_no_algorithm_is_refused(): void {

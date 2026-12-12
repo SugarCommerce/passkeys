@@ -50,7 +50,7 @@ final readonly class RelyingParty {
 	 */
 	public function __construct( public string $id, public string $name, array $origins ) {
 		if ( '' === $id || strtolower( $id ) !== $id || str_contains( $id, ':' ) || str_contains( $id, '/' ) ) {
-			throw new InvalidArgumentException( "Relying party ID must be a lowercase domain: {$id}" );
+			throw new InvalidArgumentException( esc_html( "Relying party ID must be a lowercase domain: {$id}" ) );
 		}
 
 		if ( array() === $origins ) {
@@ -73,10 +73,10 @@ final readonly class RelyingParty {
 	 * @throws InvalidArgumentException When it has no host.
 	 */
 	public static function from_url( string $url, string $name ): self {
-		$host = parse_url( $url, PHP_URL_HOST );
+		$host = wp_parse_url( $url, PHP_URL_HOST );
 
 		if ( ! is_string( $host ) || '' === $host ) {
-			throw new InvalidArgumentException( "Not a site address: {$url}" );
+			throw new InvalidArgumentException( esc_html( "Not a site address: {$url}" ) );
 		}
 
 		return new self( strtolower( $host ), $name, array( $url ) );
@@ -117,17 +117,17 @@ final readonly class RelyingParty {
 	 * @throws InvalidArgumentException When a passkey for this ID cannot work there.
 	 */
 	private function origin( string $url ): string {
-		$parts  = parse_url( $url );
+		$parts  = (array) wp_parse_url( $url );
 		$scheme = strtolower( (string) ( $parts['scheme'] ?? '' ) );
 		$host   = strtolower( (string) ( $parts['host'] ?? '' ) );
 		$port   = $parts['port'] ?? null;
 
 		if ( 'https' !== $scheme && ! ( 'http' === $scheme && 'localhost' === $host ) ) {
-			throw new InvalidArgumentException( "Passkeys need HTTPS: {$url}" );
+			throw new InvalidArgumentException( esc_html( "Passkeys need HTTPS: {$url}" ) );
 		}
 
 		if ( $host !== $this->id && ! str_ends_with( $host, '.' . $this->id ) ) {
-			throw new InvalidArgumentException( "{$url} is not on {$this->id}" );
+			throw new InvalidArgumentException( esc_html( "{$url} is not on {$this->id}" ) );
 		}
 
 		$default = 'https' === $scheme ? 443 : 80;

@@ -249,3 +249,15 @@ function wp_set_auth_cookie( $user_id, $remember = false, $secure = '' ) {
 		'session'  => apply_filters( 'attach_session_information', array(), $user_id ),
 	);
 }
+
+/**
+ * Core's parse_url() wrapper.
+ *
+ * @param string $url       The address.
+ * @param int    $component A PHP_URL_* constant, or -1 for every part.
+ *
+ * @return mixed
+ */
+function wp_parse_url( $url, $component = -1 ) {
+	return parse_url( $url, $component ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- the stub for it.
+}

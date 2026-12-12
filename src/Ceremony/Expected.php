@@ -55,7 +55,7 @@ final readonly class Expected {
 		public bool $allow_frames = false,
 	) {
 		if ( strlen( $challenge ) < self::MIN_CHALLENGE ) {
-			throw new InvalidArgumentException( 'A challenge needs at least ' . self::MIN_CHALLENGE . ' random bytes.' );
+			throw new InvalidArgumentException( esc_html( 'A challenge needs at least ' . self::MIN_CHALLENGE . ' random bytes.' ) );
 		}
 	}
 }

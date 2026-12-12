@@ -65,7 +65,7 @@ trait Sessions {
 
 		// Said before wp_login, so whatever records the sign-in there knows how it was made.
 		do_action( $this->context . '_passkey_signing_in', $sign_in->passkey, $user );
-		do_action( 'wp_login', $user->user_login, $user );
+		do_action( 'wp_login', $user->user_login, $user ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's own hook, as every sign-in fires it.
 
 		remove_filter( 'two_factor_enabled_providers_for_user', $skip );
 
@@ -119,7 +119,7 @@ trait Sessions {
 	 * @return int How many.
 	 */
 	private function end_sessions( int $user_id, int $id ): int {
-		if ( 'WP_User_Meta_Session_Tokens' !== apply_filters( 'session_token_manager', 'WP_User_Meta_Session_Tokens' ) ) {
+		if ( 'WP_User_Meta_Session_Tokens' !== apply_filters( 'session_token_manager', 'WP_User_Meta_Session_Tokens' ) ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's own hook, asked the same way core asks it.
 			return 0;
 		}
 

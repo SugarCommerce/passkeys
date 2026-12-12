@@ -135,7 +135,7 @@ final class Cbor {
 				return self::map( $bytes, $offset, $argument, $depth );
 
 			default:
-				throw new Failure( Reason::Malformed, 'CBOR: tags are not accepted' );
+				throw new Failure( Reason::Malformed, 'CBOR: tags are not accepted' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- a Failure is logged and answered with a fixed sentence, never printed.
 		}
 	}
 
@@ -243,7 +243,7 @@ final class Cbor {
 			20      => false,
 			21      => true,
 			22      => null,
-			default => throw new Failure( Reason::Malformed, 'CBOR: floats and other simple values are not accepted' ),
+			default => throw new Failure( Reason::Malformed, 'CBOR: floats and other simple values are not accepted' ), // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- a Failure is logged and answered with a fixed sentence, never printed.
 		};
 	}
 

@@ -221,7 +221,7 @@ final class Routes {
 		$redirect  = '' !== $requested ? wp_validate_redirect( $requested, $default ) : $default;
 
 		/** This filter is documented in wp-login.php */
-		$redirect = apply_filters( 'login_redirect', $redirect, $requested, $sign_in->user );
+		$redirect = apply_filters( 'login_redirect', $redirect, $requested, $sign_in->user ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's own hook, as wp-login.php applies it.
 
 		return new WP_REST_Response(
 			array(

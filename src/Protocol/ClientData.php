@@ -63,7 +63,7 @@ final readonly class ClientData {
 		try {
 			$data = json_decode( $raw, true, 8, JSON_THROW_ON_ERROR );
 		} catch ( JsonException ) {
-			throw new Failure( Reason::Malformed, 'clientDataJSON is not JSON' );
+			throw new Failure( Reason::Malformed, 'clientDataJSON is not JSON' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- a Failure is logged and answered with a fixed sentence, never printed.
 		}
 
 		Failure::unless( is_array( $data ), Reason::Malformed, 'clientDataJSON is not an object' );

@@ -101,7 +101,7 @@ trait InviteRoutes {
 			array(
 				'passkey'     => $passkey->to_array(),
 				/** This filter is documented in wp-login.php */
-				'redirect_to' => wp_validate_redirect( (string) apply_filters( 'login_redirect', admin_url( 'profile.php#passkeys' ), '', get_userdata( $passkey->user_id ) ), admin_url() ),
+				'redirect_to' => wp_validate_redirect( (string) apply_filters( 'login_redirect', admin_url( 'profile.php#passkeys' ), '', get_userdata( $passkey->user_id ) ), admin_url() ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's own hook, as wp-login.php applies it.
 			),
 			201
 		);

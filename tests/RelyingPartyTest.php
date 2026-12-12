@@ -62,7 +62,12 @@ final class RelyingPartyTest extends TestCase {
 
 	public function test_creation_options_ask_for_a_verified_discoverable_passkey(): void {
 		$site    = new RelyingParty( 'example.com', 'Ex', array( 'https://example.com' ) );
-		$options = CreationOptions::build( $site, str_repeat( 'c', 32 ), str_repeat( 'h', 64 ), 'jo', 'Jo', array( array( 'id' => 'abc', 'transports' => array( 'usb' ) ) ) );
+		$options = CreationOptions::build( $site, str_repeat( 'c', 32 ), str_repeat( 'h', 64 ), 'jo', 'Jo', array(
+			array(
+				'id' => 'abc',
+				'transports' => array( 'usb' ),
+			),
+		) );
 
 		$this->assertSame( 'example.com', $options['rp']['id'] );
 		$this->assertSame( Base64Url::encode( str_repeat( 'h', 64 ) ), $options['user']['id'] );
