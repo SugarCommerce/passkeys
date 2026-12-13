@@ -36,6 +36,13 @@
     },
     {
       "type": "path",
+      "url": "../privacy",
+      "options": {
+        "symlink": false
+      }
+    },
+    {
+      "type": "path",
       "url": "../security",
       "options": {
         "symlink": false
@@ -62,6 +69,7 @@
     "ext-openssl": "*",
     "ext-sodium": "*",
     "sugarcommerce/plugin": "dev-main",
+    "sugarcommerce/privacy": "dev-main",
     "sugarcommerce/security": "dev-main",
     "sugarcommerce/templates": "dev-main",
     "sugarcommerce/text": "dev-main"

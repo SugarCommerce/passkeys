@@ -20,6 +20,7 @@ use SugarCommerce\Passkeys\Traits\Passkeys\Notifying;
 use SugarCommerce\Passkeys\Traits\Passkeys\Nudging;
 use SugarCommerce\Passkeys\Traits\Passkeys\PasskeysOnly;
 use SugarCommerce\Passkeys\Traits\Passkeys\PasswordRule;
+use SugarCommerce\Passkeys\Traits\Passkeys\Privacy;
 use SugarCommerce\Passkeys\Traits\Passkeys\Recovering;
 use SugarCommerce\Passkeys\Traits\Passkeys\Registering;
 use SugarCommerce\Passkeys\Traits\Passkeys\Resets;
@@ -96,6 +97,7 @@ final class Passkeys {
 	use Notifying;
 	use Inviting;
 	use Nudging;
+	use Privacy;
 
 	/**
 	 * The longest name a passkey may have.
@@ -145,7 +147,8 @@ final class Passkeys {
 
 	/**
 	 * Listen for the account changes passkeys must follow: a deleted
-	 * account's passkeys go with it.
+	 * account's passkeys go with it, and WordPress's personal data tools
+	 * are answered ({@see Privacy}).
 	 *
 	 * @since 1.0.0
 	 *
@@ -158,6 +161,7 @@ final class Passkeys {
 		add_filter( 'wp_new_user_notification_email', array( $this, 'new_user_email' ), 10, 2 );
 		add_action( 'profile_update', array( $this, 'account_updated' ), 10, 2 );
 		add_action( 'wp_set_password', array( $this, 'password_set' ), 10, 2 );
+		$this->answer_for_personal_data();
 	}
 
 	/**

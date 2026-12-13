@@ -184,6 +184,32 @@ or on every admin screen when their role signs in with passkeys only.
 `{context}_nudge_snooze_days`). The `nudge` setting, false or a callable
 given the account, turns it off.
 
+## Personal data
+
+`hooks()` answers WordPress's own tools, through sugarcommerce/privacy:
+
+* **Tools → Export Personal Data** lists the account's passkeys: the name
+  each was given, what made it, when it was added and last used. Never the
+  key.
+* **Tools → Erase Personal Data** keeps them and tells the screen why. A
+  passkey is how the account signs in, as its password is, and WordPress's
+  erasure leaves the account and its password in place; an account whose
+  password has been stopped would be shut out by a tool run for its
+  comments. A site that wants an erasure to take them says so:
+
+  ```php
+  add_filter( 'myplugin_passkey_erase', '__return_true' );
+  ```
+
+* **Deleting the account** removes its passkeys, recovery codes, handle and
+  choices (`deleted_user`), on a network too.
+* The privacy policy guide is given words for all of it, and an add-on's own
+  rows join the export and erasure on `myplugin_personal_data_groups`.
+
+What the database holds of a passkey is its public key: nothing in a copy
+of the table signs anybody in. Recovery codes and invite keys are kept as
+password hashes.
+
 ## Without the screens
 
 The verifier works on its own, for a flow of your own:

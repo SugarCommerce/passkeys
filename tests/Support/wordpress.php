@@ -31,6 +31,7 @@ function ts_reset(): void {
 	$GLOBALS['ts_current']    = 0;
 	$GLOBALS['ts_session']    = array();
 	$GLOBALS['ts_cookie']     = null;
+	$GLOBALS['ts_policy']     = array();
 }
 
 /**
@@ -295,6 +296,45 @@ function wp_check_password( $password, $hash, $user_id = '' ) {
 
 function get_userdata( $id ) {
 	return $GLOBALS['ts_users'][ $id ] ?? false;
+}
+
+// An account's email address is its login at example.com.
+function get_user_by( $field, $value ) {
+	foreach ( $GLOBALS['ts_users'] as $user ) {
+		if ( 'email' === $field && $user->user_login . '@example.com' === $value ) {
+			return $user;
+		}
+	}
+
+	return false;
+}
+
+function did_action( $hook ) {
+	return count( ts_fired( $hook ) );
+}
+
+function get_option( $name, $default_value = false ) {
+	return array(
+		'date_format' => 'Y-m-d',
+		'time_format' => 'H:i',
+	)[ $name ] ?? $default_value;
+}
+
+// UTC, as a site with no time zone set.
+function wp_date( $format, $timestamp = null ) {
+	return gmdate( $format, $timestamp ?? time() );
+}
+
+function esc_html__( $text, $domain = 'default' ) {
+	return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' );
+}
+
+function wp_kses_post( $text ) {
+	return (string) $text;
+}
+
+function wp_add_privacy_policy_content( $plugin, $text ) {
+	$GLOBALS['ts_policy'][ $plugin ] = $text;
 }
 
 function get_current_user_id() {
