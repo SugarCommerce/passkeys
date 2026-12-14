@@ -195,10 +195,17 @@
 	font-weight: 600;
 }
 
-:where( .sc-passkeys-manage__field ) input {
+:where( .sc-passkeys-manage__field ) input,
+:where( .sc-passkeys-manage .sc-passkeys-input ) {
 	box-sizing: border-box;
 	width: 100%;
 	max-width: 25em;
+	padding: 0.6em 0.75em;
+	font: inherit;
+	color: inherit;
+	background: transparent;
+	border: 1px solid color-mix( in srgb, currentcolor 40%, transparent );
+	border-radius: 4px;
 }
 
 :where( .sc-passkeys-manage__help ) {
@@ -207,10 +214,6 @@
 	opacity: 0.75;
 }
 
-:where( .sc-passkeys-manage .sc-passkeys-input ) {
-	box-sizing: border-box;
-	width: 100%;
-}
 
 :where( .sc-passkeys-manage__list ) {
 	width: 100%;
@@ -249,8 +252,8 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 2.25em;
-	height: 2.25em;
+	width: 2.5em;
+	height: 2.5em;
 	margin: 0;
 	padding: 0;
 	color: inherit;
@@ -259,12 +262,12 @@
 	border-radius: 50%;
 	box-shadow: none;
 	cursor: pointer;
-	opacity: 0.75;
+	opacity: 0.85;
 }
 
 .sc-passkeys-icon-button svg {
-	width: 1.375em;
-	height: 1.375em;
+	width: 1.75em;
+	height: 1.75em;
 }
 
 .sc-passkeys-icon-button:hover,
