@@ -33,9 +33,34 @@ final class EasyDigitalDownloads extends Shop {
 	 */
 	public function hooks(): void {
 		add_action( 'edd_login_fields_after', array( $this, 'login_button' ) );
-		add_action( 'edd_profile_editor_after', array( $this, 'account' ) );
+		add_action( 'edd_profile_editor_after', array( $this, 'profile_section' ) );
 		add_action( 'edd_checkout_login_fields_after', array( $this, 'login_button' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'checkout_scripts' ) );
+	}
+
+	/**
+	 * The Passkeys section under EDD's profile editor, in a box titled
+	 * like the editor's own (a fieldset and its legend), so it reads as
+	 * part of the page.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function profile_section(): void {
+		ob_start();
+		$this->account();
+		$section = (string) ob_get_clean();
+
+		if ( '' === trim( $section ) ) {
+			return;
+		}
+
+		printf(
+			'<fieldset class="edd-profile-passkeys"><legend>%s</legend>%s</fieldset>',
+			esc_html__( 'Passkeys', 'sugarcommerce' ),
+			$section // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in the templates.
+		);
 	}
 
 	/**

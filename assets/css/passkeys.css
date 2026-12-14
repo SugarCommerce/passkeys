@@ -353,6 +353,26 @@
 	white-space: nowrap;
 }
 
+/* EDD leaves its table to the theme on the front: the theme version's layout. */
+:where( .sc-passkeys-manage .edd-table ) {
+	border-collapse: collapse;
+}
+
+:where( .sc-passkeys-manage .edd-table ) :where( th, td ) {
+	padding: 0.5em 0.75em 0.5em 0;
+	text-align: start;
+	vertical-align: middle;
+	border-bottom: 1px solid color-mix( in srgb, currentcolor 20%, transparent );
+}
+
+:where( .sc-passkeys-manage .edd-table ) .sc-passkeys-profile__actions {
+	text-align: end;
+}
+
+:where( .edd-profile-passkeys ) {
+	margin-top: 1.5em;
+}
+
 :where( .sc-passkeys-manage__part ) h3 {
 	margin: 0 0 0.5em;
 	font-size: 1.1em;
