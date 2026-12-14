@@ -106,12 +106,16 @@ final class Manage {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param array{account?: bool, signed_out?: string, dates?: string, buttons?: string, description?: bool, preview?: bool} $args
+	 * @param array{account?: bool, signed_out?: string, dates?: string, buttons?: string, description?: bool, compact?: bool, table_class?: string, button_class?: string, preview?: bool} $args
 	 *        `account` false to leave out passkeys only and recovery codes;
 	 *        `signed_out` 'link' (a way to sign in) or 'none' for a visitor;
 	 *        `dates` one of DATES; `buttons` one of BUTTONS; `description`
-	 *        false to leave out the paragraph at the top; `preview` to draw
-	 *        a sample, for the editor: no account's own.
+	 *        false to leave out the paragraph at the top; `compact` for no
+	 *        description or name box (a passkey is named after where it
+	 *        lives, and renamed from the list) and passwords and recovery
+	 *        codes folded away; `table_class` and `button_class` for a
+	 *        shop's own look, in place of the theme's; `preview` to draw a
+	 *        sample, for the editor: no account's own.
 	 *
 	 * @return string
 	 */
@@ -121,14 +125,21 @@ final class Manage {
 			'signed_out'  => 'link',
 			'dates'       => 'relative',
 			'buttons'     => 'icons',
-			'description' => true,
-			'preview'     => false,
+			'description'  => true,
+			'compact'      => false,
+			'table_class'  => '',
+			'button_class' => '',
+			'preview'      => false,
 		);
+		$compact = (bool) $args['compact'];
 		$display = array(
-			'account'     => (bool) $args['account'],
-			'dates'       => in_array( $args['dates'], self::DATES, true ) ? (string) $args['dates'] : 'relative',
-			'buttons'     => in_array( $args['buttons'], self::BUTTONS, true ) ? (string) $args['buttons'] : 'icons',
-			'description' => (bool) $args['description'],
+			'account'      => (bool) $args['account'],
+			'dates'        => in_array( $args['dates'], self::DATES, true ) ? (string) $args['dates'] : 'relative',
+			'buttons'      => in_array( $args['buttons'], self::BUTTONS, true ) ? (string) $args['buttons'] : 'icons',
+			'description'  => (bool) $args['description'] && ! $compact,
+			'compact'      => $compact,
+			'table_class'  => self::classes( (string) $args['table_class'] ),
+			'button_class' => self::classes( (string) $args['button_class'] ),
 		);
 		$loader  = Templates::loader( $this->context );
 		$id      = str_replace( '_', '-', $this->context ) . '-passkeys-' . ( ++self::$drawn );
@@ -159,6 +170,7 @@ final class Manage {
 		$config['dates']   = $display['dates'];
 		$config['buttons'] = $display['buttons'];
 		$config['icons']   = self::ICONS;
+		$config['classes'] = array( 'button' => $display['button_class'] );
 
 		if ( ! $display['account'] ) {
 			$config['account'] = null;
@@ -172,7 +184,7 @@ final class Manage {
 	 *
 	 * @param string                    $id      The section's element id.
 	 * @param array<string, mixed>|null $config  What profile.js starts from; null for the editor's sample.
-	 * @param array{account: bool, dates: string, buttons: string, description: bool} $display How it is shown.
+	 * @param array{account: bool, dates: string, buttons: string, description: bool, compact: bool, table_class: string, button_class: string} $display How it is shown.
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -183,11 +195,27 @@ final class Manage {
 			'preview'     => null === $config,
 			'account'     => $display['account'],
 			'description' => $display['description'],
+			'compact'     => $display['compact'],
 			'icons'       => 'icons' === $display['buttons'],
+			'table_class' => '' !== $display['table_class'] ? $display['table_class'] : 'sc-passkeys-manage__list',
+			'button'      => ( '' !== $display['button_class'] ? $display['button_class'] : 'wp-element-button' ) . ' sc-passkeys-button',
 			'columns'     => self::columns(),
 			'samples'     => null === $config ? self::samples( $display['dates'] ) : array(),
 			'max_name'    => Passkeys::MAX_NAME,
 		);
+	}
+
+	/**
+	 * Class names, each one checked: a shop's own, for its look.
+	 *
+	 * @param string $classes Space-separated.
+	 *
+	 * @return string
+	 */
+	private static function classes( string $classes ): string {
+		$names = array_filter( array_map( 'sanitize_html_class', preg_split( '/\s+/', $classes ) ?: array() ) );
+
+		return implode( ' ', array_unique( $names ) );
 	}
 
 	/**

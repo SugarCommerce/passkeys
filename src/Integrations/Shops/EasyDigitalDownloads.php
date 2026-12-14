@@ -66,4 +66,31 @@ final class EasyDigitalDownloads extends Shop {
 			'class'    => 'button edd-submit',
 		);
 	}
+
+	/**
+	 * The account section's filter calls EDD `edd`.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string
+	 */
+	protected function name(): string {
+		return 'edd';
+	}
+
+	/**
+	 * EDD's table and its buttons, in the colour its settings choose.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return array{table_class: string, button_class: string}
+	 */
+	protected function look(): array {
+		$colour = function_exists( 'edd_get_button_color_class' ) ? (string) edd_get_button_color_class() : '';
+
+		return array(
+			'table_class'  => 'edd-table',
+			'button_class' => trim( 'edd-submit button ' . $colour ),
+		);
+	}
 }

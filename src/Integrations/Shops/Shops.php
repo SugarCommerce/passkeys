@@ -13,6 +13,7 @@ declare( strict_types=1 );
 namespace SugarCommerce\Passkeys\Integrations\Shops;
 
 use SugarCommerce\Passkeys\Screens\Login;
+use SugarCommerce\Passkeys\Screens\Manage;
 use SugarCommerce\Passkeys\Screens\Profile;
 
 /**
@@ -62,14 +63,15 @@ final class Shops {
 		 *
 		 * @since 1.0.0
 		 */
-		$shops = (array) apply_filters( $this->context . '_shop_integrations', array( 'woocommerce', 'edd' ) );
+		$shops  = (array) apply_filters( $this->context . '_shop_integrations', array( 'woocommerce', 'edd' ) );
+		$manage = new Manage( $this->profile, $this->context );
 
 		if ( in_array( 'woocommerce', $shops, true ) ) {
-			( new WooCommerce( $this->login, $this->profile ) )->hooks();
+			( new WooCommerce( $this->login, $manage, $this->context ) )->hooks();
 		}
 
 		if ( in_array( 'edd', $shops, true ) ) {
-			( new EasyDigitalDownloads( $this->login, $this->profile ) )->hooks();
+			( new EasyDigitalDownloads( $this->login, $manage, $this->context ) )->hooks();
 		}
 	}
 }

@@ -16,7 +16,11 @@
  * @var bool                  $preview     Whether it is the editor's sample.
  * @var bool                  $account     Whether passkeys only and recovery codes are shown.
  * @var bool                  $description Whether the paragraph at the top is shown.
+ * @var bool                  $compact     No name box, the add button under the list, and
+ *                                         passwords and recovery codes folded away.
  * @var bool                  $icons       Whether rename and revoke are icons (or text).
+ * @var string                $table_class The list's classes: the theme's look, or a shop's.
+ * @var string                $button      The buttons' classes.
  * @var array<string, string> $columns     The list's headings.
  * @var array<int, array{name: string, kind: string, created: string, created_full: string, used: string, used_full: string}> $samples
  *                                         The editor's made-up passkeys.
@@ -32,21 +36,32 @@ defined( 'ABSPATH' ) || exit;
 		</p>
 	<?php endif; ?>
 
+	<?php ob_start(); ?>
 	<div class="sc-passkeys-profile__add sc-passkeys-manage__add"<?php echo $preview ? '' : ' hidden'; ?>>
-		<p class="sc-passkeys-manage__field">
-			<label for="<?php echo esc_attr( $id . '-name' ); ?>"><?php esc_html_e( 'New Passkey Name', 'sugarcommerce' ); ?></label>
-			<input type="text" id="<?php echo esc_attr( $id . '-name' ); ?>" class="sc-passkeys-profile__name" maxlength="<?php echo (int) $max_name; ?>" aria-describedby="<?php echo esc_attr( $id . '-name-help' ); ?>" autocomplete="off" spellcheck="false">
-			<span class="sc-passkeys-manage__help" id="<?php echo esc_attr( $id . '-name-help' ); ?>"><?php esc_html_e( 'Optional. Leave it blank to name it after your device or password manager.', 'sugarcommerce' ); ?></span>
-		</p>
+		<?php if ( ! $compact ) : ?>
+			<p class="sc-passkeys-manage__field">
+				<label for="<?php echo esc_attr( $id . '-name' ); ?>"><?php esc_html_e( 'New Passkey Name', 'sugarcommerce' ); ?></label>
+				<input type="text" id="<?php echo esc_attr( $id . '-name' ); ?>" class="sc-passkeys-profile__name" maxlength="<?php echo (int) $max_name; ?>" aria-describedby="<?php echo esc_attr( $id . '-name-help' ); ?>" autocomplete="off" spellcheck="false">
+				<span class="sc-passkeys-manage__help" id="<?php echo esc_attr( $id . '-name-help' ); ?>"><?php esc_html_e( 'Optional. Leave it blank to name it after your device or password manager.', 'sugarcommerce' ); ?></span>
+			</p>
+		<?php endif; ?>
 		<p>
-			<button type="button" class="wp-element-button sc-passkeys-button sc-passkeys-profile__add-button"><?php esc_html_e( 'Add Passkey', 'sugarcommerce' ); ?></button>
+			<button type="button" class="<?php echo esc_attr( $button ); ?> sc-passkeys-profile__add-button"><?php esc_html_e( 'Add Passkey', 'sugarcommerce' ); ?></button>
 		</p>
 	</div>
 	<p class="sc-passkeys-profile__unsupported" hidden><?php esc_html_e( 'This browser cannot make passkeys. Try a current version of Safari, Chrome, Edge or Firefox.', 'sugarcommerce' ); ?></p>
+	<?php $adder = (string) ob_get_clean(); ?>
+
+	<?php
+	// Compact: the list first, then the button that adds to it.
+	if ( ! $compact ) {
+		echo $adder; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+	}
+	?>
 
 	<div class="sc-passkeys-profile__notice" role="status" aria-live="polite"></div>
 
-	<table class="sc-passkeys-profile__list sc-passkeys-manage__list">
+	<table class="sc-passkeys-profile__list <?php echo esc_attr( $table_class ); ?>">
 		<thead>
 			<tr>
 				<?php foreach ( $columns as $key => $heading ) : ?>
@@ -57,21 +72,21 @@ defined( 'ABSPATH' ) || exit;
 		<tbody>
 			<?php foreach ( $samples as $sample ) : ?>
 				<tr>
-					<td class="column-primary">
+					<td class="column-primary" data-title="<?php echo esc_attr( $columns['name'] ); ?>">
 						<strong><?php echo esc_html( $sample['name'] ); ?></strong>
 						<?php if ( '' !== $sample['kind'] ) : ?>
 							<span class="sc-passkeys-profile__kind"><?php echo esc_html( $sample['kind'] ); ?></span>
 						<?php endif; ?>
 					</td>
-					<td data-colname="<?php echo esc_attr( $columns['created'] ); ?>"><span title="<?php echo esc_attr( $sample['created_full'] ); ?>"><?php echo esc_html( $sample['created'] ); ?></span></td>
-					<td data-colname="<?php echo esc_attr( $columns['used'] ); ?>"><span title="<?php echo esc_attr( $sample['used_full'] ); ?>"><?php echo esc_html( $sample['used'] ); ?></span></td>
-					<td data-colname="<?php echo esc_attr( $columns['manage'] ); ?>" class="sc-passkeys-profile__actions">
+					<td data-colname="<?php echo esc_attr( $columns['created'] ); ?>" data-title="<?php echo esc_attr( $columns['created'] ); ?>"><span title="<?php echo esc_attr( $sample['created_full'] ); ?>"><?php echo esc_html( $sample['created'] ); ?></span></td>
+					<td data-colname="<?php echo esc_attr( $columns['used'] ); ?>" data-title="<?php echo esc_attr( $columns['used'] ); ?>"><span title="<?php echo esc_attr( $sample['used_full'] ); ?>"><?php echo esc_html( $sample['used'] ); ?></span></td>
+					<td data-colname="<?php echo esc_attr( $columns['manage'] ); ?>" data-title="<?php echo esc_attr( $columns['manage'] ); ?>" class="sc-passkeys-profile__actions">
 						<?php if ( $icons ) : ?>
 							<button type="button" class="sc-passkeys-icon-button" aria-label="<?php esc_attr_e( 'Rename', 'sugarcommerce' ); ?>" title="<?php esc_attr_e( 'Rename', 'sugarcommerce' ); ?>" disabled><?php echo \SugarCommerce\Passkeys\Screens\Manage::icon( 'rename' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup, its one value escaped there. ?></button>
 							<button type="button" class="sc-passkeys-icon-button is-destructive" aria-label="<?php esc_attr_e( 'Revoke', 'sugarcommerce' ); ?>" title="<?php esc_attr_e( 'Revoke', 'sugarcommerce' ); ?>" disabled><?php echo \SugarCommerce\Passkeys\Screens\Manage::icon( 'revoke' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup, its one value escaped there. ?></button>
 						<?php else : ?>
-							<button type="button" class="wp-element-button sc-passkeys-button is-small" disabled><?php esc_html_e( 'Rename', 'sugarcommerce' ); ?></button>
-							<button type="button" class="wp-element-button sc-passkeys-button is-small is-destructive" disabled><?php esc_html_e( 'Revoke', 'sugarcommerce' ); ?></button>
+							<button type="button" class="<?php echo esc_attr( $button ); ?> is-small" disabled><?php esc_html_e( 'Rename', 'sugarcommerce' ); ?></button>
+							<button type="button" class="<?php echo esc_attr( $button ); ?> is-small is-destructive" disabled><?php esc_html_e( 'Revoke', 'sugarcommerce' ); ?></button>
 						<?php endif; ?>
 					</td>
 				</tr>
@@ -79,7 +94,19 @@ defined( 'ABSPATH' ) || exit;
 		</tbody>
 	</table>
 
-	<?php if ( $account ) : ?>
+	<?php
+	if ( $compact ) {
+		echo $adder; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+	}
+	?>
+
+	<?php if ( $account && $compact ) : ?>
+		<?php // Folded away; profile.js hides it when the site has nothing to show here. ?>
+		<details class="sc-passkeys-manage__more">
+			<summary><?php esc_html_e( 'Passwords and recovery codes', 'sugarcommerce' ); ?></summary>
+			<div class="sc-passkeys-profile__account"></div>
+		</details>
+	<?php elseif ( $account ) : ?>
 		<?php // Passkeys only and recovery codes, drawn by profile.js from `account`. ?>
 		<div class="sc-passkeys-profile__account"></div>
 	<?php endif; ?>

@@ -47,7 +47,7 @@
 		const words    = config.words || {};
 		const front    = Boolean( config.front );
 		const css      = front
-			? { button: 'wp-element-button sc-passkeys-button', primary: 'is-primary', delete: 'is-destructive', small: 'is-small', secondary: 'is-secondary', text: 'sc-passkeys-input' }
+			? { button: ( ( config.classes && config.classes.button ) || 'wp-element-button' ) + ' sc-passkeys-button', primary: 'is-primary', delete: 'is-destructive', small: 'is-small', secondary: 'is-secondary', text: 'sc-passkeys-input' }
 			: { button: 'button', primary: 'button-primary', delete: 'delete', small: 'button-small', secondary: 'button-secondary', text: 'regular-text' };
 		const client   = api.client( config );
 		const body     = root.querySelector( '.sc-passkeys-profile__list tbody' );
@@ -251,6 +251,8 @@
 		function cell( column, props, children = [] ) {
 			const node = el( 'td', props, children );
 			node.dataset.colname = headings[ column ] || '';
+			// A shop's responsive table (WooCommerce's) labels each cell from this.
+			node.dataset.title = node.dataset.colname;
 
 			return node;
 		}
@@ -318,7 +320,7 @@
 			}
 
 			return el( 'tr', {}, [
-				el( 'td', { className: 'column-primary' }, name ),
+				cell( 0, { className: 'column-primary' }, name ),
 				cell( 1, {}, [ when( passkey.created_at ) ] ),
 				cell( 2, {}, [ when( passkey.last_used_at ) ] ),
 				cell( 3, { className: 'sc-passkeys-profile__actions' }, actions ),
@@ -544,6 +546,13 @@
 
 			block.replaceChildren();
 
+			// Compact keeps this part folded away: nothing to show, nothing to unfold.
+			const fold = block.closest( 'details' );
+
+			if ( fold ) {
+				fold.hidden = ! account.may_choose && ! account.required;
+			}
+
 			if ( ! account.may_choose && ! account.required ) {
 				return;
 			}
@@ -638,14 +647,18 @@
 					addBtn.disabled = true;
 					say( words.adding );
 
-					await run( () => client.add( nameBox.value ), words.added );
+					// Compact has no name box: the passkey is named after where it lives.
+					await run( () => client.add( nameBox ? nameBox.value : '' ), words.added );
 
-					nameBox.value   = '';
+					if ( nameBox ) {
+						nameBox.value = '';
+					}
+
 					addBtn.disabled = false;
 					client.prepare();
 				} );
 
-				nameBox.addEventListener( 'keydown', ( event ) => {
+				nameBox?.addEventListener( 'keydown', ( event ) => {
 					// Enter would submit the whole profile form.
 					if ( event.key === 'Enter' ) {
 						event.preventDefault();

@@ -14,7 +14,7 @@ declare( strict_types=1 );
 namespace SugarCommerce\Passkeys\Integrations\Shops;
 
 use SugarCommerce\Passkeys\Screens\Login;
-use SugarCommerce\Passkeys\Screens\Profile;
+use SugarCommerce\Passkeys\Screens\Manage;
 use SugarCommerce\Passkeys\Screens\Templates;
 
 /**
@@ -30,12 +30,14 @@ abstract class Shop {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param Login   $login   The login button.
-	 * @param Profile $profile The Passkeys section.
+	 * @param Login  $login   The login button.
+	 * @param Manage $manage  The front-end Passkeys section.
+	 * @param string $context The plugin's prefix, for filters.
 	 */
 	public function __construct(
 		protected readonly Login $login,
-		protected readonly Profile $profile,
+		protected readonly Manage $manage,
+		protected readonly string $context,
 	) {}
 
 	/**
@@ -71,16 +73,61 @@ abstract class Shop {
 	}
 
 	/**
-	 * The Passkeys section, on the shop's account page.
+	 * The shop's name, for the account section's filter.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string `woocommerce` or `edd`.
+	 */
+	abstract protected function name(): string;
+
+	/**
+	 * The shop's own classes for the list and its buttons, so the section
+	 * looks like the rest of its account page.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return array{table_class: string, button_class: string}
+	 */
+	abstract protected function look(): array;
+
+	/**
+	 * The Passkeys section, on the shop's account page: the front-end one
+	 * (Screens\Manage), compact and in the shop's look. Only for someone
+	 * signed in; the shop shows a visitor its own login form.
 	 *
 	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
 	public function account(): void {
-		if ( is_user_logged_in() ) {
-			$this->profile->render( wp_get_current_user() );
+		if ( ! is_user_logged_in() ) {
+			return;
 		}
+
+		/**
+		 * Filter how the Passkeys section is drawn on a shop's account page:
+		 * Manage::html()'s settings, such as `compact` false for the whole
+		 * section, or `dates` and `buttons`.
+		 *
+		 * @param array<string, mixed> $args The settings.
+		 * @param string               $shop `woocommerce` or `edd`.
+		 *
+		 * @since 1.0.0
+		 */
+		$args = (array) apply_filters(
+			$this->context . '_shop_account_section',
+			array(
+				'compact'    => true,
+				'signed_out' => 'none',
+			) + $this->look(),
+			$this->name()
+		);
+
+		// Never a preview from here: that is the editor's.
+		unset( $args['preview'] );
+
+		echo $this->manage->html( $args ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in the templates.
 	}
 
 	/**
