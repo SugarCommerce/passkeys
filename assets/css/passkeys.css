@@ -102,6 +102,13 @@
 	width: 14em;
 }
 
+/* Where a passkey lives, in small type under its name. */
+:where( .sc-passkeys-profile__kind ) {
+	display: block;
+	font-size: 0.875em;
+	opacity: 0.75;
+}
+
 :where( .sc-passkeys-profile__notice .notice ) {
 	margin: 0 0 20px;
 	word-wrap: break-word;

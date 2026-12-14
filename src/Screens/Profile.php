@@ -184,7 +184,6 @@ final class Profile {
 		?>
 		<tr>
 			<th scope="col" class="column-primary"><?php esc_html_e( 'Name', 'sugarcommerce' ); ?></th>
-			<th scope="col"><?php esc_html_e( 'Kept In', 'sugarcommerce' ); ?></th>
 			<th scope="col"><?php esc_html_e( 'Created', 'sugarcommerce' ); ?></th>
 			<th scope="col"><?php esc_html_e( 'Last Used', 'sugarcommerce' ); ?></th>
 			<th scope="col" class="sc-passkeys-profile__actions"><?php esc_html_e( 'Manage', 'sugarcommerce' ); ?></th>

@@ -199,7 +199,14 @@
 					}
 				} );
 
-				name    = [ el( 'strong', { textContent: passkey.name } ) ];
+				name = [ el( 'strong', { textContent: passkey.name } ) ];
+
+				// Where it lives, under its name -- unless the name already
+				// says so, as it does when the owner left it blank.
+				if ( kind.trim().toLowerCase() !== passkey.name.trim().toLowerCase() ) {
+					name.push( el( 'span', { className: 'sc-passkeys-profile__kind', textContent: kind } ) );
+				}
+
 				actions = [ rename, ' ', remove ];
 			}
 
@@ -214,10 +221,9 @@
 
 			return el( 'tr', {}, [
 				el( 'td', { className: 'column-primary' }, name ),
-				cell( 1, { textContent: kind } ),
-				cell( 2, { textContent: when( passkey.created_at ) } ),
-				cell( 3, { textContent: when( passkey.last_used_at ) } ),
-				cell( 4, { className: 'sc-passkeys-profile__actions' }, actions ),
+				cell( 1, { textContent: when( passkey.created_at ) } ),
+				cell( 2, { textContent: when( passkey.last_used_at ) } ),
+				cell( 3, { className: 'sc-passkeys-profile__actions' }, actions ),
 			] );
 		}
 
@@ -230,7 +236,7 @@
 			body.replaceChildren(
 				...( passkeys.length
 					? passkeys.map( ( passkey ) => row( passkey, passkey.id === editing ) )
-					: [ el( 'tr', { className: 'no-items' }, [ el( 'td', { colSpan: 5, textContent: words.none } ) ] ) ] )
+					: [ el( 'tr', { className: 'no-items' }, [ el( 'td', { colSpan: 4, textContent: words.none } ) ] ) ] )
 			);
 		}
 

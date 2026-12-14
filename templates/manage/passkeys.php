@@ -16,7 +16,7 @@
  * @var bool                  $preview  Whether it is the editor's sample.
  * @var bool                  $account  Whether passkeys only and recovery codes are shown.
  * @var array<string, string> $columns  The list's headings.
- * @var array<int, array{name: string, kept_in: string, created: string, used: string}> $samples
+ * @var array<int, array{name: string, kind: string, created: string, used: string}> $samples
  *                                      The editor's made-up passkeys.
  * @var int                   $max_name The longest name a passkey can have.
  */
@@ -53,8 +53,10 @@ defined( 'ABSPATH' ) || exit;
 		<tbody>
 			<?php foreach ( $samples as $sample ) : ?>
 				<tr>
-					<td class="column-primary"><strong><?php echo esc_html( $sample['name'] ); ?></strong></td>
-					<td data-colname="<?php echo esc_attr( $columns['kept_in'] ); ?>"><?php echo esc_html( $sample['kept_in'] ); ?></td>
+					<td class="column-primary">
+						<strong><?php echo esc_html( $sample['name'] ); ?></strong>
+						<span class="sc-passkeys-profile__kind"><?php echo esc_html( $sample['kind'] ); ?></span>
+					</td>
 					<td data-colname="<?php echo esc_attr( $columns['created'] ); ?>"><?php echo esc_html( $sample['created'] ); ?></td>
 					<td data-colname="<?php echo esc_attr( $columns['used'] ); ?>"><?php echo esc_html( $sample['used'] ); ?></td>
 					<td data-colname="<?php echo esc_attr( $columns['manage'] ); ?>" class="sc-passkeys-profile__actions">

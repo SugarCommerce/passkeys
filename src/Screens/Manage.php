@@ -150,7 +150,6 @@ final class Manage {
 	private static function columns(): array {
 		return array(
 			'name'    => __( 'Name', 'sugarcommerce' ),
-			'kept_in' => __( 'Kept In', 'sugarcommerce' ),
 			'created' => __( 'Created', 'sugarcommerce' ),
 			'used'    => __( 'Last Used', 'sugarcommerce' ),
 			'manage'  => __( 'Manage', 'sugarcommerce' ),
@@ -161,7 +160,7 @@ final class Manage {
 	 * Made-up passkeys for the editor, so it shows the layout without
 	 * showing the editor's own.
 	 *
-	 * @return array<int, array{name: string, kept_in: string, created: string, used: string}>
+	 * @return array<int, array{name: string, kind: string, created: string, used: string}>
 	 */
 	private static function samples(): array {
 		$today = wp_date( (string) get_option( 'date_format' ) );
@@ -169,13 +168,13 @@ final class Manage {
 		return array(
 			array(
 				'name'    => __( 'iCloud Keychain', 'sugarcommerce' ),
-				'kept_in' => __( 'Synced passkey', 'sugarcommerce' ),
+				'kind'    => __( 'Synced passkey', 'sugarcommerce' ),
 				'created' => (string) $today,
 				'used'    => (string) $today,
 			),
 			array(
 				'name'    => __( 'Security key', 'sugarcommerce' ),
-				'kept_in' => __( 'On one device', 'sugarcommerce' ),
+				'kind'    => __( 'On one device', 'sugarcommerce' ),
 				'created' => (string) $today,
 				'used'    => __( 'Never', 'sugarcommerce' ),
 			),
