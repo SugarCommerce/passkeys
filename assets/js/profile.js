@@ -58,6 +58,10 @@
 		const dates    = new Intl.DateTimeFormat( document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' } );
 		const headings = Array.from( root.querySelectorAll( '.sc-passkeys-profile__list thead th' ), ( th ) => th.textContent.trim() );
 		const block    = root.querySelector( '.sc-passkeys-profile__account' );
+		const style    = config.dates || 'datetime';
+		const days     = new Intl.DateTimeFormat( document.documentElement.lang || undefined, { dateStyle: 'medium' } );
+		const relative = new Intl.RelativeTimeFormat( document.documentElement.lang || undefined, { numeric: 'auto' } );
+		const icons    = front && config.buttons === 'icons' ? config.icons || {} : null;
 		const onlyId   = ( root.id || 'sc-passkeys' ) + '-only';
 		let passkeys   = config.passkeys || [];
 		let account    = config.account || null;
@@ -78,15 +82,113 @@
 		}
 
 		/**
-		 * A stored UTC time, in the reader's own.
+		 * A stored UTC time, in the reader's own: as `dates` asks --
+		 * `relative` ("2 days ago", the date once it is a month old), `date`
+		 * or `datetime` -- with the full date and time as its tooltip.
 		 *
 		 * @param {string} utc `Y-m-d H:i:s`, or ''.
-		 * @returns {string}
+		 * @returns {Node}
 		 */
 		function when( utc ) {
 			const date = utc ? new Date( utc.replace( ' ', 'T' ) + 'Z' ) : null;
 
-			return date && ! Number.isNaN( date.getTime() ) ? dates.format( date ) : words.never;
+			if ( ! date || Number.isNaN( date.getTime() ) ) {
+				return document.createTextNode( words.never );
+			}
+
+			const full = dates.format( date );
+			let text   = full;
+
+			if ( style === 'date' ) {
+				text = days.format( date );
+			} else if ( style === 'relative' ) {
+				text = ago( date );
+			}
+
+			return el( 'time', { dateTime: date.toISOString(), title: full, textContent: text } );
+		}
+
+		/**
+		 * How long ago, in the reader's language; the date past a month.
+		 *
+		 * @param {Date} date The moment.
+		 * @returns {string}
+		 */
+		function ago( date ) {
+			const seconds = Math.round( ( date.getTime() - Date.now() ) / 1000 );
+			const past    = Math.abs( seconds );
+
+			if ( past < 45 ) {
+				return relative.format( 0, 'second' );
+			}
+
+			if ( past < 3600 ) {
+				return relative.format( Math.round( seconds / 60 ), 'minute' );
+			}
+
+			if ( past < 86400 ) {
+				return relative.format( Math.round( seconds / 3600 ), 'hour' );
+			}
+
+			if ( past < 30 * 86400 ) {
+				return relative.format( Math.round( seconds / 86400 ), 'day' );
+			}
+
+			return days.format( date );
+		}
+
+		/**
+		 * An icon, drawn from the shapes the server sends (Screens\Manage::ICONS).
+		 *
+		 * @param {string} name Its key.
+		 * @returns {SVGElement}
+		 */
+		function icon( name ) {
+			const ns  = 'http://www.w3.org/2000/svg';
+			const svg = document.createElementNS( ns, 'svg' );
+
+			Object.entries( { viewBox: '0 0 24 24', width: '24', height: '24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'aria-hidden': 'true', focusable: 'false' } )
+				.forEach( ( [ key, value ] ) => svg.setAttribute( key, value ) );
+
+			( icons[ name ] || [] ).forEach( ( shape ) => {
+				const path = document.createElementNS( ns, 'path' );
+				path.setAttribute( 'd', shape.d );
+
+				if ( shape.fill ) {
+					path.setAttribute( 'fill', 'currentColor' );
+				}
+
+				svg.append( path );
+			} );
+
+			return svg;
+		}
+
+		/**
+		 * A row's button: an icon, labelled for screen readers and as a
+		 * tooltip, where the section asks for icons; otherwise its words.
+		 *
+		 * @param {string}   name    The icon's key.
+		 * @param {string}   text    What it does.
+		 * @param {string}   label   Its full label, naming the passkey.
+		 * @param {Function} onClick What it does.
+		 * @param {string}   [extra] More classes for the text button.
+		 * @returns {HTMLButtonElement}
+		 */
+		function action( name, text, label, onClick, extra = '' ) {
+			if ( ! icons ) {
+				const node = button( text, onClick, ( extra + ( front ? ' ' + css.small : '' ) ).trim() );
+				node.setAttribute( 'aria-label', label );
+
+				return node;
+			}
+
+			const node = el( 'button', { type: 'button', className: 'sc-passkeys-icon-button' + ( extra === css.delete ? ' is-destructive' : '' ), title: label } );
+			node.setAttribute( 'aria-label', label );
+			node.append( icon( name ) );
+			node.addEventListener( 'click', onClick );
+
+			return node;
 		}
 
 		/**
@@ -169,7 +271,7 @@
 				const input = el( 'input', { type: 'text', className: css.text, value: passkey.name, maxLength: 100 } );
 				input.setAttribute( 'aria-label', words.rename );
 
-				const save = button( words.save, () => run( () => client.rename( passkey.id, input.value, config.user ), words.renamed ), css.primary + ( front ? ' ' + css.small : '' ) );
+				const save = action( 'save', words.save, words.save, () => run( () => client.rename( passkey.id, input.value, config.user ), words.renamed ), css.primary );
 				input.addEventListener( 'keydown', ( event ) => {
 					if ( event.key === 'Enter' ) {
 						event.preventDefault();
@@ -179,25 +281,21 @@
 					}
 				} );
 
-				const cancel = button( words.cancel, () => draw(), front ? css.small : '' );
+				const cancel = action( 'cancel', words.cancel, words.cancel, () => draw() );
 
 				name    = [ input ];
 				actions = [ save, ' ', cancel ];
 				queueMicrotask( () => input.focus() );
 			} else {
-				const rename = button( words.rename, () => draw( passkey.id ), front ? css.small : '' );
-				rename.setAttribute( 'aria-label', words.rename + ' "' + passkey.name + '"' );
-
-				const remove = el( 'button', { type: 'button', className: css.button + ' ' + css.delete + ( front ? ' ' + css.small : '' ), textContent: words.revoke } );
-				remove.setAttribute( 'aria-label', words.revoke + ' "' + passkey.name + '"' );
-				remove.addEventListener( 'click', () => {
+				const rename = action( 'rename', words.rename, words.rename + ' "' + passkey.name + '"', () => draw( passkey.id ) );
+				const remove = action( 'revoke', words.revoke, words.revoke + ' "' + passkey.name + '"', () => {
 					if ( window.confirm( words.revoke_ask ) ) {
 						run( async () => {
 							await client.remove( passkey.id, config.user );
 							forget( passkey );
 						}, words.revoked );
 					}
-				} );
+				}, css.delete );
 
 				name = [ el( 'strong', { textContent: passkey.name } ) ];
 
@@ -221,8 +319,8 @@
 
 			return el( 'tr', {}, [
 				el( 'td', { className: 'column-primary' }, name ),
-				cell( 1, { textContent: when( passkey.created_at ) } ),
-				cell( 2, { textContent: when( passkey.last_used_at ) } ),
+				cell( 1, {}, [ when( passkey.created_at ) ] ),
+				cell( 2, {}, [ when( passkey.last_used_at ) ] ),
 				cell( 3, { className: 'sc-passkeys-profile__actions' }, actions ),
 			] );
 		}

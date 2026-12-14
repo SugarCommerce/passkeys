@@ -53,28 +53,88 @@ final class Manage {
 	) {}
 
 	/**
+	 * How the dates can be shown: `relative` ("2 days ago", the date once
+	 * it is a month old), `date` or `datetime`. Every one carries the full
+	 * date and time as its tooltip.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @var string[]
+	 */
+	public const array DATES = array( 'relative', 'date', 'datetime' );
+
+	/**
+	 * How rename and revoke can be shown: `icons`, labelled for screen
+	 * readers and as a tooltip, or `text`.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @var string[]
+	 */
+	public const array BUTTONS = array( 'icons', 'text' );
+
+	/**
+	 * The icons, as @wordpress/icons draws them: 24 by 24, stroked in the
+	 * text's colour; a path marked `fill` is filled as well. profile.js
+	 * draws them from these, and so does the editor's sample.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @var array<string, array<int, array{d: string, fill?: bool}>>
+	 */
+	public const array ICONS = array(
+		'rename' => array(
+			array( 'd' => 'M5 19.25H12' ),
+			array(
+				'd'    => 'M10 15L7.5 15.5L8 13L16 5L18 7L10 15Z',
+				'fill' => true,
+			),
+		),
+		'revoke' => array(
+			array( 'd' => 'M5 7.5H7M19 7.5H17M17 7.5L16.1588 17.1733C16.069 18.2068 15.2038 19 14.1664 19H9.83363C8.79622 19 7.93102 18.2068 7.84115 17.1733L7 7.5M17 7.5H14.9897M7 7.5H9.01027M14.9897 7.5C14.8627 5.96012 13.5727 4.75 12 4.75C10.4273 4.75 9.13731 5.96012 9.01027 7.5M14.9897 7.5H9.01027' ),
+		),
+		'save'   => array(
+			array( 'd' => 'M7 12L10 15L17 8' ),
+		),
+		'cancel' => array(
+			array( 'd' => 'M7.75 16.25L16.25 7.75M16.25 16.25L7.75 7.75' ),
+		),
+	);
+
+	/**
 	 * The section.
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param array{account?: bool, signed_out?: string, preview?: bool} $args
+	 * @param array{account?: bool, signed_out?: string, dates?: string, buttons?: string, description?: bool, preview?: bool} $args
 	 *        `account` false to leave out passkeys only and recovery codes;
 	 *        `signed_out` 'link' (a way to sign in) or 'none' for a visitor;
-	 *        `preview` to draw a sample, for the editor: no account's own.
+	 *        `dates` one of DATES; `buttons` one of BUTTONS; `description`
+	 *        false to leave out the paragraph at the top; `preview` to draw
+	 *        a sample, for the editor: no account's own.
 	 *
 	 * @return string
 	 */
 	public function html( array $args = array() ): string {
-		$args   = $args + array(
-			'account'    => true,
-			'signed_out' => 'link',
-			'preview'    => false,
+		$args    = $args + array(
+			'account'     => true,
+			'signed_out'  => 'link',
+			'dates'       => 'relative',
+			'buttons'     => 'icons',
+			'description' => true,
+			'preview'     => false,
 		);
-		$loader = Templates::loader( $this->context );
-		$id     = str_replace( '_', '-', $this->context ) . '-passkeys-' . ( ++self::$drawn );
+		$display = array(
+			'account'     => (bool) $args['account'],
+			'dates'       => in_array( $args['dates'], self::DATES, true ) ? (string) $args['dates'] : 'relative',
+			'buttons'     => in_array( $args['buttons'], self::BUTTONS, true ) ? (string) $args['buttons'] : 'icons',
+			'description' => (bool) $args['description'],
+		);
+		$loader  = Templates::loader( $this->context );
+		$id      = str_replace( '_', '-', $this->context ) . '-passkeys-' . ( ++self::$drawn );
 
 		if ( (bool) $args['preview'] ) {
-			return $loader->html( 'manage/passkeys', $this->vars( $id, null, (bool) $args['account'] ) );
+			return $loader->html( 'manage/passkeys', $this->vars( $id, null, $display ) );
 		}
 
 		if ( ! is_user_logged_in() ) {
@@ -94,14 +154,17 @@ final class Manage {
 		self::private_page();
 		$this->profile->load();
 
-		$config          = $this->profile->config( $user );
-		$config['front'] = true;
+		$config            = $this->profile->config( $user );
+		$config['front']   = true;
+		$config['dates']   = $display['dates'];
+		$config['buttons'] = $display['buttons'];
+		$config['icons']   = self::ICONS;
 
-		if ( ! (bool) $args['account'] ) {
+		if ( ! $display['account'] ) {
 			$config['account'] = null;
 		}
 
-		return $loader->html( 'manage/passkeys', $this->vars( $id, $config, (bool) $args['account'] ) );
+		return $loader->html( 'manage/passkeys', $this->vars( $id, $config, $display ) );
 	}
 
 	/**
@@ -109,20 +172,41 @@ final class Manage {
 	 *
 	 * @param string                    $id      The section's element id.
 	 * @param array<string, mixed>|null $config  What profile.js starts from; null for the editor's sample.
-	 * @param bool                      $account Whether passkeys only and recovery codes are shown.
+	 * @param array{account: bool, dates: string, buttons: string, description: bool} $display How it is shown.
 	 *
 	 * @return array<string, mixed>
 	 */
-	private function vars( string $id, ?array $config, bool $account ): array {
+	private function vars( string $id, ?array $config, array $display ): array {
 		return array(
-			'id'       => $id,
-			'config'   => null === $config ? '' : (string) wp_json_encode( $config ),
-			'preview'  => null === $config,
-			'account'  => $account,
-			'columns'  => self::columns(),
-			'samples'  => null === $config ? self::samples() : array(),
-			'max_name' => Passkeys::MAX_NAME,
+			'id'          => $id,
+			'config'      => null === $config ? '' : (string) wp_json_encode( $config ),
+			'preview'     => null === $config,
+			'account'     => $display['account'],
+			'description' => $display['description'],
+			'icons'       => 'icons' === $display['buttons'],
+			'columns'     => self::columns(),
+			'samples'     => null === $config ? self::samples( $display['dates'] ) : array(),
+			'max_name'    => Passkeys::MAX_NAME,
 		);
+	}
+
+	/**
+	 * An icon, for the editor's sample: the same drawing profile.js makes.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $name A key of ICONS.
+	 *
+	 * @return string
+	 */
+	public static function icon( string $name ): string {
+		$paths = '';
+
+		foreach ( self::ICONS[ $name ] ?? array() as $path ) {
+			$paths .= sprintf( '<path d="%s"%s/>', esc_attr( $path['d'] ), empty( $path['fill'] ) ? '' : ' fill="currentColor"' );
+		}
+
+		return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">' . $paths . '</svg>';
 	}
 
 	/**
@@ -158,26 +242,53 @@ final class Manage {
 
 	/**
 	 * Made-up passkeys for the editor, so it shows the layout without
-	 * showing the editor's own.
+	 * showing the editor's own, their dates drawn as the block asks.
 	 *
-	 * @return array<int, array{name: string, kind: string, created: string, used: string}>
+	 * @param string $dates One of DATES.
+	 *
+	 * @return array<int, array{name: string, kind: string, created: string, created_full: string, used: string, used_full: string}>
 	 */
-	private static function samples(): array {
-		$today = wp_date( (string) get_option( 'date_format' ) );
+	private static function samples( string $dates ): array {
+		$now     = time();
+		$created = $now - 3 * DAY_IN_SECONDS;
+		$used    = $now - 2 * HOUR_IN_SECONDS;
 
 		return array(
 			array(
-				'name'    => __( 'iCloud Keychain', 'sugarcommerce' ),
-				'kind'    => __( 'Synced passkey', 'sugarcommerce' ),
-				'created' => (string) $today,
-				'used'    => (string) $today,
+				'name'         => __( 'YubiKey', 'sugarcommerce' ),
+				'kind'         => __( 'Security key', 'sugarcommerce' ),
+				'created'      => self::sample_date( $created, $dates ),
+				'created_full' => self::sample_date( $created, 'datetime' ),
+				'used'         => self::sample_date( $used, $dates ),
+				'used_full'    => self::sample_date( $used, 'datetime' ),
 			),
 			array(
-				'name'    => __( 'Security key', 'sugarcommerce' ),
-				'kind'    => __( 'On one device', 'sugarcommerce' ),
-				'created' => (string) $today,
-				'used'    => __( 'Never', 'sugarcommerce' ),
+				'name'         => __( 'iCloud Keychain', 'sugarcommerce' ),
+				'kind'         => '',
+				'created'      => self::sample_date( $created, $dates ),
+				'created_full' => self::sample_date( $created, 'datetime' ),
+				'used'         => __( 'Never', 'sugarcommerce' ),
+				'used_full'    => '',
 			),
 		);
+	}
+
+	/**
+	 * A sample's date, as the block asks.
+	 *
+	 * @param int    $time  The moment.
+	 * @param string $dates One of DATES.
+	 *
+	 * @return string
+	 */
+	private static function sample_date( int $time, string $dates ): string {
+		$date = (string) get_option( 'date_format' );
+
+		return match ( $dates ) {
+			/* translators: %s: how long ago, such as "2 hours". */
+			'relative' => sprintf( __( '%s ago', 'sugarcommerce' ), human_time_diff( $time ) ),
+			'date'     => (string) wp_date( $date, $time ),
+			default    => (string) wp_date( $date . ', ' . get_option( 'time_format' ), $time ),
+		};
 	}
 }

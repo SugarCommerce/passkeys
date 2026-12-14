@@ -11,22 +11,26 @@
  * @package SugarCommerce\Passkeys
  * @version 1.0.0
  *
- * @var string                $id       The section's element id, unique on the page.
- * @var string                $config   What profile.js starts from, as JSON; '' in the editor.
- * @var bool                  $preview  Whether it is the editor's sample.
- * @var bool                  $account  Whether passkeys only and recovery codes are shown.
- * @var array<string, string> $columns  The list's headings.
- * @var array<int, array{name: string, kind: string, created: string, used: string}> $samples
- *                                      The editor's made-up passkeys.
- * @var int                   $max_name The longest name a passkey can have.
+ * @var string                $id          The section's element id, unique on the page.
+ * @var string                $config      What profile.js starts from, as JSON; '' in the editor.
+ * @var bool                  $preview     Whether it is the editor's sample.
+ * @var bool                  $account     Whether passkeys only and recovery codes are shown.
+ * @var bool                  $description Whether the paragraph at the top is shown.
+ * @var bool                  $icons       Whether rename and revoke are icons (or text).
+ * @var array<string, string> $columns     The list's headings.
+ * @var array<int, array{name: string, kind: string, created: string, created_full: string, used: string, used_full: string}> $samples
+ *                                         The editor's made-up passkeys.
+ * @var int                   $max_name    The longest name a passkey can have.
  */
 
 defined( 'ABSPATH' ) || exit;
 ?>
 <div class="sc-passkeys-profile sc-passkeys-manage" id="<?php echo esc_attr( $id ); ?>"<?php echo $preview ? '' : ' data-passkeys-profile="' . esc_attr( $config ) . '"'; ?>>
-	<p class="sc-passkeys-manage__intro">
-		<?php esc_html_e( 'Sign in with your face, fingerprint, device PIN or a security key instead of a password. Each passkey stays on your device or in your password manager; this site only keeps a public key.', 'sugarcommerce' ); ?>
-	</p>
+	<?php if ( $description ) : ?>
+		<p class="sc-passkeys-manage__intro">
+			<?php esc_html_e( 'Sign in with your face, fingerprint, device PIN or a security key instead of a password. Each passkey stays on your device or in your password manager; this site only keeps a public key.', 'sugarcommerce' ); ?>
+		</p>
+	<?php endif; ?>
 
 	<div class="sc-passkeys-profile__add sc-passkeys-manage__add"<?php echo $preview ? '' : ' hidden'; ?>>
 		<p class="sc-passkeys-manage__field">
@@ -55,13 +59,20 @@ defined( 'ABSPATH' ) || exit;
 				<tr>
 					<td class="column-primary">
 						<strong><?php echo esc_html( $sample['name'] ); ?></strong>
-						<span class="sc-passkeys-profile__kind"><?php echo esc_html( $sample['kind'] ); ?></span>
+						<?php if ( '' !== $sample['kind'] ) : ?>
+							<span class="sc-passkeys-profile__kind"><?php echo esc_html( $sample['kind'] ); ?></span>
+						<?php endif; ?>
 					</td>
-					<td data-colname="<?php echo esc_attr( $columns['created'] ); ?>"><?php echo esc_html( $sample['created'] ); ?></td>
-					<td data-colname="<?php echo esc_attr( $columns['used'] ); ?>"><?php echo esc_html( $sample['used'] ); ?></td>
+					<td data-colname="<?php echo esc_attr( $columns['created'] ); ?>"><span title="<?php echo esc_attr( $sample['created_full'] ); ?>"><?php echo esc_html( $sample['created'] ); ?></span></td>
+					<td data-colname="<?php echo esc_attr( $columns['used'] ); ?>"><span title="<?php echo esc_attr( $sample['used_full'] ); ?>"><?php echo esc_html( $sample['used'] ); ?></span></td>
 					<td data-colname="<?php echo esc_attr( $columns['manage'] ); ?>" class="sc-passkeys-profile__actions">
-						<button type="button" class="wp-element-button sc-passkeys-button is-small" disabled><?php esc_html_e( 'Rename', 'sugarcommerce' ); ?></button>
-						<button type="button" class="wp-element-button sc-passkeys-button is-small is-destructive" disabled><?php esc_html_e( 'Revoke', 'sugarcommerce' ); ?></button>
+						<?php if ( $icons ) : ?>
+							<button type="button" class="sc-passkeys-icon-button" aria-label="<?php esc_attr_e( 'Rename', 'sugarcommerce' ); ?>" title="<?php esc_attr_e( 'Rename', 'sugarcommerce' ); ?>" disabled><?php echo \SugarCommerce\Passkeys\Screens\Manage::icon( 'rename' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup, its one value escaped there. ?></button>
+							<button type="button" class="sc-passkeys-icon-button is-destructive" aria-label="<?php esc_attr_e( 'Revoke', 'sugarcommerce' ); ?>" title="<?php esc_attr_e( 'Revoke', 'sugarcommerce' ); ?>" disabled><?php echo \SugarCommerce\Passkeys\Screens\Manage::icon( 'revoke' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed markup, its one value escaped there. ?></button>
+						<?php else : ?>
+							<button type="button" class="wp-element-button sc-passkeys-button is-small" disabled><?php esc_html_e( 'Rename', 'sugarcommerce' ); ?></button>
+							<button type="button" class="wp-element-button sc-passkeys-button is-small is-destructive" disabled><?php esc_html_e( 'Revoke', 'sugarcommerce' ); ?></button>
+						<?php endif; ?>
 					</td>
 				</tr>
 			<?php endforeach; ?>
