@@ -250,9 +250,14 @@
 		 */
 		function cell( column, props, children = [] ) {
 			const node = el( 'td', props, children );
-			node.dataset.colname = headings[ column ] || '';
 			// A shop's responsive table (WooCommerce's) labels each cell from this.
-			node.dataset.title = node.dataset.colname;
+			node.dataset.title = headings[ column ] || '';
+
+			// WordPress's phone layout writes this over the cell, so never on
+			// the name: there the row's own toggle stands for the heading.
+			if ( ! node.classList.contains( 'column-primary' ) ) {
+				node.dataset.colname = node.dataset.title;
+			}
 
 			return node;
 		}
