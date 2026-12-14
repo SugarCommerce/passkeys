@@ -1,516 +1,560 @@
 /**
  * The profile screen's Passkeys section: add, rename, remove.
  *
- * Reads its settings, and the passkeys to start with, from
- * `[data-passkeys-profile]` (Screens\Profile), so the list is there without
- * a request. Every change goes through the REST routes and the list is
- * drawn again from what they answer.
+ * Reads its settings, and the passkeys to start with, from each
+ * `[data-passkeys-profile]` (Screens\Profile, or Screens\Manage on the front
+ * of the site), so the list is there without a request. Every change goes
+ * through the REST routes and the list is drawn again from what they answer.
+ *
+ * On the front (`front`), buttons and notices take the theme's classes
+ * instead of the admin's, and a section shown inside another site's frame
+ * does nothing: a click there could be someone else's trick.
  *
  * @module profile
  */
 ( function () {
 	'use strict';
 
-	const api  = window.SugarCommercePasskeys;
-	const root = document.querySelector( '[data-passkeys-profile]' );
+	const api = window.SugarCommercePasskeys;
 
-	if ( ! api || ! root ) {
+	if ( ! api ) {
 		return;
 	}
 
-	const config   = JSON.parse( root.dataset.passkeysProfile );
-	const words    = config.words || {};
-	const client   = api.client( config );
-	const body     = root.querySelector( '.sc-passkeys-profile__list tbody' );
-	const notice   = root.querySelector( '.sc-passkeys-profile__notice' );
-	const adder    = root.querySelector( '.sc-passkeys-profile__add' );
-	const nameBox  = root.querySelector( '#sc-passkey-name' );
-	const addBtn   = root.querySelector( '.sc-passkeys-profile__add-button' );
-	const dates    = new Intl.DateTimeFormat( document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' } );
-	const headings = Array.from( root.querySelectorAll( '.sc-passkeys-profile__list thead th' ), ( th ) => th.textContent.trim() );
-	const block    = root.querySelector( '.sc-passkeys-profile__account' );
-	let passkeys   = config.passkeys || [];
-	let account    = config.account || null;
-
 	/**
-	 * An element.
+	 * Whether the page is inside a frame from another site.
 	 *
-	 * @param {string} tag        The tag.
-	 * @param {object} [props]    Properties to set.
-	 * @param {Array<Node|string>} [children] Its contents.
-	 * @returns {HTMLElement}
+	 * @returns {boolean}
 	 */
-	function el( tag, props = {}, children = [] ) {
-		const node = Object.assign( document.createElement( tag ), props );
-		node.append( ...children );
-
-		return node;
+	function framed() {
+		try {
+			return window.top !== window.self && window.top.location.origin !== window.location.origin;
+		} catch {
+			// Reading another site's address throws: that is the answer.
+			return true;
+		}
 	}
 
-	/**
-	 * A stored UTC time, in the reader's own.
-	 *
-	 * @param {string} utc `Y-m-d H:i:s`, or ''.
-	 * @returns {string}
-	 */
-	function when( utc ) {
-		const date = utc ? new Date( utc.replace( ' ', 'T' ) + 'Z' ) : null;
-
-		return date && ! Number.isNaN( date.getTime() ) ? dates.format( date ) : words.never;
-	}
+	document.querySelectorAll( '[data-passkeys-profile]' ).forEach( section );
 
 	/**
-	 * Say something above the list: a notice, and for a stale session a
-	 * link to sign in again.
+	 * One Passkeys section.
 	 *
-	 * @param {string}  message The sentence; '' to clear.
-	 * @param {string}  [type]  `success` or `error`.
-	 * @param {string}  [code]  The error code, if any.
+	 * @param {HTMLElement} root The section.
 	 */
-	function say( message, type = 'success', code = '' ) {
-		notice.replaceChildren();
+	function section( root ) {
+		const config   = JSON.parse( root.dataset.passkeysProfile );
+		const words    = config.words || {};
+		const front    = Boolean( config.front );
+		const css      = front
+			? { button: 'wp-element-button sc-passkeys-button', primary: 'is-primary', delete: 'is-destructive', small: 'is-small', secondary: 'is-secondary', text: 'sc-passkeys-input' }
+			: { button: 'button', primary: 'button-primary', delete: 'delete', small: 'button-small', secondary: 'button-secondary', text: 'regular-text' };
+		const client   = api.client( config );
+		const body     = root.querySelector( '.sc-passkeys-profile__list tbody' );
+		const notice   = root.querySelector( '.sc-passkeys-profile__notice' );
+		const adder    = root.querySelector( '.sc-passkeys-profile__add' );
+		const nameBox  = root.querySelector( '.sc-passkeys-profile__name' );
+		const addBtn   = root.querySelector( '.sc-passkeys-profile__add-button' );
+		const dates    = new Intl.DateTimeFormat( document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' } );
+		const headings = Array.from( root.querySelectorAll( '.sc-passkeys-profile__list thead th' ), ( th ) => th.textContent.trim() );
+		const block    = root.querySelector( '.sc-passkeys-profile__account' );
+		const onlyId   = ( root.id || 'sc-passkeys' ) + '-only';
+		let passkeys   = config.passkeys || [];
+		let account    = config.account || null;
 
-		if ( ! message ) {
-			return;
+		/**
+		 * An element.
+		 *
+		 * @param {string} tag        The tag.
+		 * @param {object} [props]    Properties to set.
+		 * @param {Array<Node|string>} [children] Its contents.
+		 * @returns {HTMLElement}
+		 */
+		function el( tag, props = {}, children = [] ) {
+			const node = Object.assign( document.createElement( tag ), props );
+			node.append( ...children );
+
+			return node;
 		}
 
-		const line = el( 'p', {}, [ message ] );
+		/**
+		 * A stored UTC time, in the reader's own.
+		 *
+		 * @param {string} utc `Y-m-d H:i:s`, or ''.
+		 * @returns {string}
+		 */
+		function when( utc ) {
+			const date = utc ? new Date( utc.replace( ' ', 'T' ) + 'Z' ) : null;
 
-		if ( /_reauth$/.test( code ) ) {
-			line.append( ' ', el( 'a', { href: config.reauth, textContent: words.reauth } ) );
+			return date && ! Number.isNaN( date.getTime() ) ? dates.format( date ) : words.never;
 		}
 
-		// A change that asks for a passkey first: confirm from a click, then try again.
-		if ( /_passkey_confirm$/.test( code ) ) {
-			line.append(
-				' ',
-				button( words.confirm, async () => {
-					try {
-						await client.confirm();
-						say( words.confirmed );
-					} catch ( failure ) {
-						failed( failure );
-					}
-				}, 'button-small' )
-			);
-		}
+		/**
+		 * Say something above the list: a notice, and for a stale session a
+		 * link to sign in again.
+		 *
+		 * @param {string}  message The sentence; '' to clear.
+		 * @param {string}  [type]  `success` or `error`.
+		 * @param {string}  [code]  The error code, if any.
+		 */
+		function say( message, type = 'success', code = '' ) {
+			notice.replaceChildren();
 
-		notice.append( el( 'div', { className: 'notice inline notice-' + type }, [ line ] ) );
-	}
-
-	/**
-	 * A failure, unless it was a dismissed prompt.
-	 *
-	 * @param {Error & { code?: string }} failure What was thrown.
-	 */
-	function failed( failure ) {
-		// Closing the prompt is a choice, said quietly; anything else is an error.
-		say( failure.message || words.generic, failure.code === 'cancelled' ? 'info' : 'error', failure.code );
-	}
-
-	/**
-	 * A cell, named for its column so a narrow screen can label it.
-	 *
-	 * @param {number}             column   Its place in the headings.
-	 * @param {object}             props    Properties to set.
-	 * @param {Array<Node|string>} [children] Its contents.
-	 * @returns {HTMLTableCellElement}
-	 */
-	function cell( column, props, children = [] ) {
-		const node = el( 'td', props, children );
-		node.dataset.colname = headings[ column ] || '';
-
-		return node;
-	}
-
-	/**
-	 * One row, or the editor for its name.
-	 *
-	 * @param {object}  passkey The passkey.
-	 * @param {boolean} editing Whether its name is being changed.
-	 * @returns {HTMLTableRowElement}
-	 */
-	function row( passkey, editing ) {
-		const kind = passkey.provider || ( passkey.synced ? words.synced : words.device );
-		let name;
-		let actions;
-
-		if ( editing ) {
-			const input = el( 'input', { type: 'text', className: 'regular-text', value: passkey.name, maxLength: 100 } );
-			input.setAttribute( 'aria-label', words.rename );
-
-			const save = el( 'button', { type: 'button', className: 'button button-primary', textContent: words.save } );
-			save.addEventListener( 'click', () => run( () => client.rename( passkey.id, input.value, config.user ), words.renamed ) );
-			input.addEventListener( 'keydown', ( event ) => {
-				if ( event.key === 'Enter' ) {
-					event.preventDefault();
-					save.click();
-				} else if ( event.key === 'Escape' ) {
-					draw();
-				}
-			} );
-
-			const cancel = el( 'button', { type: 'button', className: 'button', textContent: words.cancel } );
-			cancel.addEventListener( 'click', () => draw() );
-
-			name    = [ input ];
-			actions = [ save, ' ', cancel ];
-			queueMicrotask( () => input.focus() );
-		} else {
-			const rename = el( 'button', { type: 'button', className: 'button', textContent: words.rename } );
-			rename.setAttribute( 'aria-label', words.rename + ' "' + passkey.name + '"' );
-			rename.addEventListener( 'click', () => draw( passkey.id ) );
-
-			const remove = el( 'button', { type: 'button', className: 'button delete', textContent: words.revoke } );
-			remove.setAttribute( 'aria-label', words.revoke + ' "' + passkey.name + '"' );
-			remove.addEventListener( 'click', () => {
-				if ( window.confirm( words.revoke_ask ) ) {
-					run( async () => {
-						await client.remove( passkey.id, config.user );
-						forget( passkey );
-					}, words.revoked );
-				}
-			} );
-
-			name    = [ el( 'strong', { textContent: passkey.name } ) ];
-			actions = [ rename, ' ', remove ];
-		}
-
-		// On a narrow screen core shows the first column only, with a button
-		// to open the rest (common.js), each labelled from its heading.
-		const toggle = el( 'button', { type: 'button', className: 'toggle-row' }, [
-			el( 'span', { className: 'screen-reader-text', textContent: words.details } ),
-		] );
-
-		return el( 'tr', {}, [
-			el( 'td', { className: 'column-primary' }, [ ...name, toggle ] ),
-			cell( 1, { textContent: kind } ),
-			cell( 2, { textContent: when( passkey.created_at ) } ),
-			cell( 3, { textContent: when( passkey.last_used_at ) } ),
-			cell( 4, { className: 'sc-passkeys-profile__actions' }, actions ),
-		] );
-	}
-
-	/**
-	 * Draw the list.
-	 *
-	 * @param {number} [editing] The passkey whose name is being changed.
-	 */
-	function draw( editing = 0 ) {
-		body.replaceChildren(
-			...( passkeys.length
-				? passkeys.map( ( passkey ) => row( passkey, passkey.id === editing ) )
-				: [ el( 'tr', { className: 'no-items' }, [ el( 'td', { colSpan: 5, textContent: words.none } ) ] ) ] )
-		);
-	}
-
-	/**
-	 * A button.
-	 *
-	 * @param {string}   text    Its label.
-	 * @param {Function} onClick What it does.
-	 * @param {string}   [extra] More classes.
-	 * @returns {HTMLButtonElement}
-	 */
-	function button( text, onClick, extra = '' ) {
-		const node = el( 'button', { type: 'button', className: ( 'button ' + extra ).trim(), textContent: text } );
-		node.addEventListener( 'click', onClick );
-
-		return node;
-	}
-
-	/**
-	 * How many recovery codes are left, in words.
-	 *
-	 * @param {number} count How many.
-	 * @returns {string}
-	 */
-	function codesLeft( count ) {
-		if ( count === 0 ) {
-			return words.codes_none;
-		}
-
-		return count === 1 ? words.codes_one : words.codes_many.replace( '%d', String( count ) );
-	}
-
-	/**
-	 * Passkeys only: a switch for the account's owner, a status and a way
-	 * out for an administrator.
-	 *
-	 * @returns {HTMLElement[]}
-	 */
-	function onlyPart() {
-		const nodes = [ el( 'h3', { textContent: words.only_title } ) ];
-
-		if ( ! config.own ) {
-			if ( account.required ) {
-				nodes.push( el( 'p', { textContent: words.other_required } ) );
-			} else if ( account.chosen ) {
-				nodes.push(
-					el( 'p', { textContent: words.other_on } ),
-					el( 'p', {}, [ button( words.other_allow, () => change( () => client.passkeysOnly( false, config.user ), words.only_off ) ) ] )
-				);
-			}
-
-			return nodes.length > 1 ? nodes : [];
-		}
-
-		const box = el( 'input', { type: 'checkbox', id: 'sc-passkeys-only', checked: account.required || account.chosen } );
-		box.disabled = account.required || ( ! account.chosen && ! account.ready );
-		box.addEventListener( 'change', () => {
-			change( () => client.passkeysOnly( box.checked ), box.checked ? words.only_on : words.only_off, () => {
-				box.checked = ! box.checked;
-			} );
-		} );
-
-		let note = words.only_help;
-
-		if ( account.required ) {
-			note = words.only_required;
-		} else if ( ! account.chosen && ! account.ready ) {
-			note = words.only_not_ready;
-		}
-
-		nodes.push(
-			el( 'label', { htmlFor: 'sc-passkeys-only' }, [ box, ' ', words.only_label ] ),
-			el( 'p', { className: 'description', textContent: note } )
-		);
-
-		if ( ( account.required || account.chosen ) && passkeys.length === 0 ) {
-			nodes.push( el( 'p', { className: 'description', textContent: words.only_no_passkey } ) );
-		}
-
-		return nodes;
-	}
-
-	/**
-	 * Recovery codes: how many are left, and new ones, shown once.
-	 *
-	 * @param {string[]} [fresh] Codes just made, to show.
-	 * @returns {HTMLElement[]}
-	 */
-	function codesPart( fresh = [] ) {
-		const nodes = [
-			el( 'h3', { textContent: words.codes_title } ),
-			el( 'p', { className: 'description', textContent: words.codes_help } ),
-			el( 'p', { textContent: codesLeft( account.recovery_codes ) } ),
-		];
-
-		if ( ! config.own ) {
-			return nodes;
-		}
-
-		if ( fresh.length ) {
-			const text     = fresh.join( '\n' );
-			const copy     = button( words.copy, async () => {
-				await navigator.clipboard.writeText( text );
-				copy.textContent = words.copied;
-			} );
-			const download = button( words.download, () => {
-				const link = el( 'a', {
-					href: URL.createObjectURL( new Blob( [ text + '\n' ], { type: 'text/plain' } ) ),
-					download: location.hostname + '-recovery-codes.txt',
-				} );
-				link.click();
-				URL.revokeObjectURL( link.href );
-			} );
-
-			nodes.push(
-				el( 'div', { className: 'sc-passkeys-profile__codes' }, [
-					el( 'ol', {}, fresh.map( ( code ) => el( 'li', {}, [ el( 'code', { textContent: code } ) ] ) ) ),
-					el( 'p', { className: 'description', textContent: words.codes_shown } ),
-					el( 'p', {}, [ copy, ' ', download ] ),
-				] )
-			);
-		}
-
-		// Codes are made by someone holding one of the account's passkeys.
-		if ( passkeys.length === 0 ) {
-			nodes.push( el( 'p', { className: 'description', textContent: words.codes_first } ) );
-
-			return nodes;
-		}
-
-		const make = button( account.recovery_codes > 0 ? words.codes_remake : words.codes_make, async () => {
-			if ( account.recovery_codes > 0 && ! window.confirm( words.codes_confirm ) ) {
+			if ( ! message ) {
 				return;
 			}
 
+			const line = el( 'p', {}, [ message ] );
+
+			if ( /_reauth$/.test( code ) ) {
+				line.append( ' ', el( 'a', { href: config.reauth, textContent: words.reauth } ) );
+			}
+
+			// A change that asks for a passkey first: confirm from a click, then try again.
+			if ( /_passkey_confirm$/.test( code ) ) {
+				line.append(
+					' ',
+					button( words.confirm, async () => {
+						try {
+							await client.confirm();
+							say( words.confirmed );
+						} catch ( failure ) {
+							failed( failure );
+						}
+					}, css.small )
+				);
+			}
+
+			notice.append( el( 'div', { className: front ? 'sc-passkeys-notice is-' + type : 'notice inline notice-' + type }, [ line ] ) );
+		}
+
+		/**
+		 * A failure, unless it was a dismissed prompt.
+		 *
+		 * @param {Error & { code?: string }} failure What was thrown.
+		 */
+		function failed( failure ) {
+			// Closing the prompt is a choice, said quietly; anything else is an error.
+			say( failure.message || words.generic, failure.code === 'cancelled' ? 'info' : 'error', failure.code );
+		}
+
+		/**
+		 * A cell, named for its column so a narrow screen can label it.
+		 *
+		 * @param {number}             column   Its place in the headings.
+		 * @param {object}             props    Properties to set.
+		 * @param {Array<Node|string>} [children] Its contents.
+		 * @returns {HTMLTableCellElement}
+		 */
+		function cell( column, props, children = [] ) {
+			const node = el( 'td', props, children );
+			node.dataset.colname = headings[ column ] || '';
+
+			return node;
+		}
+
+		/**
+		 * One row, or the editor for its name.
+		 *
+		 * @param {object}  passkey The passkey.
+		 * @param {boolean} editing Whether its name is being changed.
+		 * @returns {HTMLTableRowElement}
+		 */
+		function row( passkey, editing ) {
+			const kind = passkey.provider || ( passkey.synced ? words.synced : words.device );
+			let name;
+			let actions;
+
+			if ( editing ) {
+				const input = el( 'input', { type: 'text', className: css.text, value: passkey.name, maxLength: 100 } );
+				input.setAttribute( 'aria-label', words.rename );
+
+				const save = button( words.save, () => run( () => client.rename( passkey.id, input.value, config.user ), words.renamed ), css.primary + ( front ? ' ' + css.small : '' ) );
+				input.addEventListener( 'keydown', ( event ) => {
+					if ( event.key === 'Enter' ) {
+						event.preventDefault();
+						save.click();
+					} else if ( event.key === 'Escape' ) {
+						draw();
+					}
+				} );
+
+				const cancel = button( words.cancel, () => draw(), front ? css.small : '' );
+
+				name    = [ input ];
+				actions = [ save, ' ', cancel ];
+				queueMicrotask( () => input.focus() );
+			} else {
+				const rename = button( words.rename, () => draw( passkey.id ), front ? css.small : '' );
+				rename.setAttribute( 'aria-label', words.rename + ' "' + passkey.name + '"' );
+
+				const remove = el( 'button', { type: 'button', className: css.button + ' ' + css.delete + ( front ? ' ' + css.small : '' ), textContent: words.revoke } );
+				remove.setAttribute( 'aria-label', words.revoke + ' "' + passkey.name + '"' );
+				remove.addEventListener( 'click', () => {
+					if ( window.confirm( words.revoke_ask ) ) {
+						run( async () => {
+							await client.remove( passkey.id, config.user );
+							forget( passkey );
+						}, words.revoked );
+					}
+				} );
+
+				name    = [ el( 'strong', { textContent: passkey.name } ) ];
+				actions = [ rename, ' ', remove ];
+			}
+
+			// On a narrow screen core shows the first column only, with a button
+			// to open the rest (common.js), each labelled from its heading. The
+			// front has no common.js: its cells stack, labelled by the stylesheet.
+			if ( ! front ) {
+				name.push( el( 'button', { type: 'button', className: 'toggle-row' }, [
+					el( 'span', { className: 'screen-reader-text', textContent: words.details } ),
+				] ) );
+			}
+
+			return el( 'tr', {}, [
+				el( 'td', { className: 'column-primary' }, name ),
+				cell( 1, { textContent: kind } ),
+				cell( 2, { textContent: when( passkey.created_at ) } ),
+				cell( 3, { textContent: when( passkey.last_used_at ) } ),
+				cell( 4, { className: 'sc-passkeys-profile__actions' }, actions ),
+			] );
+		}
+
+		/**
+		 * Draw the list.
+		 *
+		 * @param {number} [editing] The passkey whose name is being changed.
+		 */
+		function draw( editing = 0 ) {
+			body.replaceChildren(
+				...( passkeys.length
+					? passkeys.map( ( passkey ) => row( passkey, passkey.id === editing ) )
+					: [ el( 'tr', { className: 'no-items' }, [ el( 'td', { colSpan: 5, textContent: words.none } ) ] ) ] )
+			);
+		}
+
+		/**
+		 * A button.
+		 *
+		 * @param {string}   text    Its label.
+		 * @param {Function} onClick What it does.
+		 * @param {string}   [extra] More classes.
+		 * @returns {HTMLButtonElement}
+		 */
+		function button( text, onClick, extra = '' ) {
+			const node = el( 'button', { type: 'button', className: ( css.button + ' ' + extra ).trim(), textContent: text } );
+			node.addEventListener( 'click', onClick );
+
+			return node;
+		}
+
+		/**
+		 * How many recovery codes are left, in words.
+		 *
+		 * @param {number} count How many.
+		 * @returns {string}
+		 */
+		function codesLeft( count ) {
+			if ( count === 0 ) {
+				return words.codes_none;
+			}
+
+			return count === 1 ? words.codes_one : words.codes_many.replace( '%d', String( count ) );
+		}
+
+		/**
+		 * Passkeys only: a switch for the account's owner, a status and a way
+		 * out for an administrator.
+		 *
+		 * @returns {HTMLElement[]}
+		 */
+		function onlyPart() {
+			const nodes = [ el( 'h3', { textContent: words.only_title } ) ];
+
+			if ( ! config.own ) {
+				if ( account.required ) {
+					nodes.push( el( 'p', { textContent: words.other_required } ) );
+				} else if ( account.chosen ) {
+					nodes.push(
+						el( 'p', { textContent: words.other_on } ),
+						el( 'p', {}, [ button( words.other_allow, () => change( () => client.passkeysOnly( false, config.user ), words.only_off ) ) ] )
+					);
+				}
+
+				return nodes.length > 1 ? nodes : [];
+			}
+
+			const box = el( 'input', { type: 'checkbox', id: onlyId, checked: account.required || account.chosen } );
+			box.disabled = account.required || ( ! account.chosen && ! account.ready );
+			box.addEventListener( 'change', () => {
+				change( () => client.passkeysOnly( box.checked ), box.checked ? words.only_on : words.only_off, () => {
+					box.checked = ! box.checked;
+				} );
+			} );
+
+			let note = words.only_help;
+
+			if ( account.required ) {
+				note = words.only_required;
+			} else if ( ! account.chosen && ! account.ready ) {
+				note = words.only_not_ready;
+			}
+
+			nodes.push(
+				el( 'label', { htmlFor: onlyId }, [ box, ' ', words.only_label ] ),
+				el( 'p', { className: 'description', textContent: note } )
+			);
+
+			if ( ( account.required || account.chosen ) && passkeys.length === 0 ) {
+				nodes.push( el( 'p', { className: 'description', textContent: words.only_no_passkey } ) );
+			}
+
+			return nodes;
+		}
+
+		/**
+		 * Recovery codes: how many are left, and new ones, shown once.
+		 *
+		 * @param {string[]} [fresh] Codes just made, to show.
+		 * @returns {HTMLElement[]}
+		 */
+		function codesPart( fresh = [] ) {
+			const nodes = [
+				el( 'h3', { textContent: words.codes_title } ),
+				el( 'p', { className: 'description', textContent: words.codes_help } ),
+				el( 'p', { textContent: codesLeft( account.recovery_codes ) } ),
+			];
+
+			if ( ! config.own ) {
+				return nodes;
+			}
+
+			if ( fresh.length ) {
+				const text     = fresh.join( '\n' );
+				const copy     = button( words.copy, async () => {
+					await navigator.clipboard.writeText( text );
+					copy.textContent = words.copied;
+				} );
+				const download = button( words.download, () => {
+					const link = el( 'a', {
+						href: URL.createObjectURL( new Blob( [ text + '\n' ], { type: 'text/plain' } ) ),
+						download: location.hostname + '-recovery-codes.txt',
+					} );
+					link.click();
+					URL.revokeObjectURL( link.href );
+				} );
+
+				nodes.push(
+					el( 'div', { className: 'sc-passkeys-profile__codes' }, [
+						el( 'ol', {}, fresh.map( ( code ) => el( 'li', {}, [ el( 'code', { textContent: code } ) ] ) ) ),
+						el( 'p', { className: 'description', textContent: words.codes_shown } ),
+						el( 'p', {}, [ copy, ' ', download ] ),
+					] )
+				);
+			}
+
+			// Codes are made by someone holding one of the account's passkeys.
+			if ( passkeys.length === 0 ) {
+				nodes.push( el( 'p', { className: 'description', textContent: words.codes_first } ) );
+
+				return nodes;
+			}
+
+			const make = button( account.recovery_codes > 0 ? words.codes_remake : words.codes_make, async () => {
+				if ( account.recovery_codes > 0 && ! window.confirm( words.codes_confirm ) ) {
+					return;
+				}
+
+				say( '' );
+
+				try {
+					const made = await client.recoveryCodes();
+					account    = made.account;
+					drawAccount( made.codes );
+					say( words.codes_made );
+				} catch ( failure ) {
+					failed( failure );
+				}
+			}, css.secondary );
+
+			nodes.push( el( 'p', {}, [ make ] ) );
+
+			return nodes;
+		}
+
+		/**
+		 * Keep the name the owner's password manager shows for their passkeys
+		 * in step with the site (a changed email or display name). Browsers
+		 * without the signals skip it.
+		 *
+		 * Never the list of passkeys the site accepts: a browser told that list
+		 * hides every other passkey it holds for the account, and a copy of the
+		 * site at the same address would hide the ones made on the real one.
+		 */
+		function signal() {
+			const signals = config.signals;
+
+			if ( ! signals || ! signals.userId || ! window.PublicKeyCredential ) {
+				return;
+			}
+
+			PublicKeyCredential.signalCurrentUserDetails?.( {
+				rpId: signals.rpId,
+				userId: signals.userId,
+				name: signals.name,
+				displayName: signals.displayName,
+			} )?.catch( () => {} );
+		}
+
+		/**
+		 * Tell the owner's password manager that a passkey just removed here is
+		 * gone, so it stops offering it. Said only of one this site has itself
+		 * removed, at the owner's word.
+		 *
+		 * @param {{ credential_id: string }} passkey The passkey removed.
+		 */
+		function forget( passkey ) {
+			const signals = config.signals;
+
+			if ( ! signals || ! signals.rpId || ! window.PublicKeyCredential ) {
+				return;
+			}
+
+			PublicKeyCredential.signalUnknownCredential?.( {
+				rpId: signals.rpId,
+				credentialId: passkey.credential_id,
+			} )?.catch( () => {} );
+		}
+
+		/**
+		 * Draw passkeys only and recovery codes, where the site lets passwords
+		 * be turned off at all.
+		 *
+		 * @param {string[]} [fresh] Recovery codes just made, to show.
+		 */
+		function drawAccount( fresh = [] ) {
+			if ( ! block || ! account ) {
+				return;
+			}
+
+			block.replaceChildren();
+
+			if ( ! account.may_choose && ! account.required ) {
+				return;
+			}
+
+			const parts = [ onlyPart(), codesPart( fresh ) ].filter( ( part ) => part.length );
+
+			// The front: each part under its heading, in the theme's own type.
+			if ( front ) {
+				block.append( ...parts.map( ( part ) => el( 'div', { className: 'sc-passkeys-manage__part' }, part ) ) );
+
+				return;
+			}
+
+			block.append( el( 'table', { className: 'form-table', role: 'presentation' }, [ el( 'tbody', {}, parts.map( settingRow ) ) ] ) );
+		}
+
+		/**
+		 * One part as a row of core's settings table: its heading on the left,
+		 * the rest on the right, like every other setting on the profile.
+		 *
+		 * @param {HTMLElement[]} part The heading, then what goes under it.
+		 * @returns {HTMLTableRowElement}
+		 */
+		function settingRow( [ heading, ...rest ] ) {
+			return el( 'tr', {}, [
+				el( 'th', { scope: 'row', textContent: heading.textContent } ),
+				el( 'td', {}, rest ),
+			] );
+		}
+
+		/**
+		 * Change the account, then draw it again.
+		 *
+		 * @param {() => Promise<object>} request  The change; answers with the account.
+		 * @param {string}                success  What to say when it worked.
+		 * @param {Function}              [undo]   Put the control back when it did not.
+		 */
+		async function change( request, success, undo ) {
 			say( '' );
 
 			try {
-				const made = await client.recoveryCodes();
-				account    = made.account;
-				drawAccount( made.codes );
-				say( words.codes_made );
+				account = await request();
+				drawAccount();
+				say( success );
+			} catch ( failure ) {
+				if ( undo ) {
+					undo();
+				}
+
+				failed( failure );
+			}
+		}
+
+		/**
+		 * Make a change, then fetch and draw the list again.
+		 *
+		 * @param {() => Promise<unknown>} change  The change.
+		 * @param {string}                 success What to say when it worked.
+		 */
+		async function run( change, success ) {
+			say( '' );
+
+			try {
+				await change();
+				passkeys = await client.list( config.user );
+				draw();
+
+				// A passkey more or fewer changes whether passwords can be turned off.
+				if ( account ) {
+					account = await client.account( config.user );
+					drawAccount();
+				}
+
+				say( success );
 			} catch ( failure ) {
 				failed( failure );
 			}
-		}, 'button-secondary' );
+		}
 
-		nodes.push( el( 'p', {}, [ make ] ) );
+		if ( front && framed() ) {
+			say( words.framed, 'error' );
 
-		return nodes;
-	}
-
-	/**
-	 * Keep the name the owner's password manager shows for their passkeys
-	 * in step with the site (a changed email or display name). Browsers
-	 * without the signals skip it.
-	 *
-	 * Never the list of passkeys the site accepts: a browser told that list
-	 * hides every other passkey it holds for the account, and a copy of the
-	 * site at the same address would hide the ones made on the real one.
-	 */
-	function signal() {
-		const signals = config.signals;
-
-		if ( ! signals || ! signals.userId || ! window.PublicKeyCredential ) {
 			return;
 		}
 
-		PublicKeyCredential.signalCurrentUserDetails?.( {
-			rpId: signals.rpId,
-			userId: signals.userId,
-			name: signals.name,
-			displayName: signals.displayName,
-		} )?.catch( () => {} );
-	}
-
-	/**
-	 * Tell the owner's password manager that a passkey just removed here is
-	 * gone, so it stops offering it. Said only of one this site has itself
-	 * removed, at the owner's word.
-	 *
-	 * @param {{ credential_id: string }} passkey The passkey removed.
-	 */
-	function forget( passkey ) {
-		const signals = config.signals;
-
-		if ( ! signals || ! signals.rpId || ! window.PublicKeyCredential ) {
-			return;
-		}
-
-		PublicKeyCredential.signalUnknownCredential?.( {
-			rpId: signals.rpId,
-			credentialId: passkey.credential_id,
-		} )?.catch( () => {} );
-	}
-
-	/**
-	 * Draw passkeys only and recovery codes, where the site lets passwords
-	 * be turned off at all.
-	 *
-	 * @param {string[]} [fresh] Recovery codes just made, to show.
-	 */
-	function drawAccount( fresh = [] ) {
-		if ( ! block || ! account ) {
-			return;
-		}
-
-		block.replaceChildren();
-
-		if ( ! account.may_choose && ! account.required ) {
-			return;
-		}
-
-		const rows = [ onlyPart(), codesPart( fresh ) ].filter( ( part ) => part.length ).map( settingRow );
-
-		block.append( el( 'table', { className: 'form-table', role: 'presentation' }, [ el( 'tbody', {}, rows ) ] ) );
-	}
-
-	/**
-	 * One part as a row of core's settings table: its heading on the left,
-	 * the rest on the right, like every other setting on the profile.
-	 *
-	 * @param {HTMLElement[]} part The heading, then what goes under it.
-	 * @returns {HTMLTableRowElement}
-	 */
-	function settingRow( [ heading, ...rest ] ) {
-		return el( 'tr', {}, [
-			el( 'th', { scope: 'row', textContent: heading.textContent } ),
-			el( 'td', {}, rest ),
-		] );
-	}
-
-	/**
-	 * Change the account, then draw it again.
-	 *
-	 * @param {() => Promise<object>} request  The change; answers with the account.
-	 * @param {string}                success  What to say when it worked.
-	 * @param {Function}              [undo]   Put the control back when it did not.
-	 */
-	async function change( request, success, undo ) {
-		say( '' );
-
-		try {
-			account = await request();
-			drawAccount();
-			say( success );
-		} catch ( failure ) {
-			if ( undo ) {
-				undo();
-			}
-
-			failed( failure );
-		}
-	}
-
-	/**
-	 * Make a change, then fetch and draw the list again.
-	 *
-	 * @param {() => Promise<unknown>} change  The change.
-	 * @param {string}                 success What to say when it worked.
-	 */
-	async function run( change, success ) {
-		say( '' );
-
-		try {
-			await change();
-			passkeys = await client.list( config.user );
-			draw();
-
-			// A passkey more or fewer changes whether passwords can be turned off.
-			if ( account ) {
-				account = await client.account( config.user );
-				drawAccount();
-			}
-
-			say( success );
-		} catch ( failure ) {
-			failed( failure );
-		}
-	}
-
-	if ( adder ) {
-		if ( api.supported() ) {
-			adder.hidden = false;
-			client.prepare();
-
-			addBtn.addEventListener( 'click', async () => {
-				addBtn.disabled = true;
-				say( words.adding );
-
-				await run( () => client.add( nameBox.value ), words.added );
-
-				nameBox.value   = '';
-				addBtn.disabled = false;
+		if ( adder ) {
+			if ( api.supported() ) {
+				adder.hidden = false;
 				client.prepare();
-			} );
 
-			nameBox.addEventListener( 'keydown', ( event ) => {
-				// Enter would submit the whole profile form.
-				if ( event.key === 'Enter' ) {
-					event.preventDefault();
-					addBtn.click();
-				}
-			} );
-		} else {
-			root.querySelector( '.sc-passkeys-profile__unsupported' ).hidden = false;
+				addBtn.addEventListener( 'click', async () => {
+					addBtn.disabled = true;
+					say( words.adding );
+
+					await run( () => client.add( nameBox.value ), words.added );
+
+					nameBox.value   = '';
+					addBtn.disabled = false;
+					client.prepare();
+				} );
+
+				nameBox.addEventListener( 'keydown', ( event ) => {
+					// Enter would submit the whole profile form.
+					if ( event.key === 'Enter' ) {
+						event.preventDefault();
+						addBtn.click();
+					}
+				} );
+			} else {
+				root.querySelector( '.sc-passkeys-profile__unsupported' ).hidden = false;
+			}
 		}
-	}
 
-	draw();
-	drawAccount();
-	signal();
+		draw();
+		drawAccount();
+		signal();
+	}
 }() );

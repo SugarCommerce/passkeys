@@ -170,3 +170,140 @@
 :where( .sc-passkeys-form ) :where( .login-submit input[type="submit"], .sc-passkeys-login__button ) {
 	width: 100%;
 }
+
+/*
+ * The Manage Passkeys block and shortcode: the profile's section in the
+ * theme's look. Structure only, at :where(), so the theme has the last word.
+ */
+:where( .sc-passkeys-manage__add ) {
+	margin: 0 0 1.5em;
+}
+
+:where( .sc-passkeys-manage__add[hidden], .sc-passkeys-manage [hidden] ) {
+	display: none;
+}
+
+:where( .sc-passkeys-manage__field ) label {
+	display: block;
+	font-weight: 600;
+}
+
+:where( .sc-passkeys-manage__field ) input {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 25em;
+}
+
+:where( .sc-passkeys-manage__help ) {
+	display: block;
+	font-size: 0.875em;
+	opacity: 0.75;
+}
+
+:where( .sc-passkeys-manage .sc-passkeys-input ) {
+	box-sizing: border-box;
+	width: 100%;
+}
+
+:where( .sc-passkeys-manage__list ) {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+:where( .sc-passkeys-manage__list ) :where( th, td ) {
+	padding: 0.5em 0.75em 0.5em 0;
+	text-align: start;
+	vertical-align: middle;
+	border-bottom: 1px solid color-mix( in srgb, currentcolor 20%, transparent );
+}
+
+:where( .sc-passkeys-manage .sc-passkeys-profile__actions ) {
+	width: auto;
+	white-space: nowrap;
+}
+
+:where( .sc-passkeys-button.is-small ) {
+	padding: 0.35em 0.8em;
+	font-size: 0.875em;
+}
+
+:where( .sc-passkeys-button.is-destructive ) {
+	background: transparent;
+	color: #b32d2e;
+	border: 1px solid currentcolor;
+}
+
+:where( .sc-passkeys-button:disabled ) {
+	opacity: 0.6;
+	cursor: default;
+}
+
+:where( .sc-passkeys-notice ) {
+	margin: 0 0 1em;
+	padding: 0.5em 0.75em;
+	border-inline-start: 4px solid #00a32a;
+	background: color-mix( in srgb, currentcolor 5%, transparent );
+	word-wrap: break-word;
+}
+
+:where( .sc-passkeys-notice ) p {
+	margin: 0;
+}
+
+:where( .sc-passkeys-notice.is-error ) {
+	border-inline-start-color: #d63638;
+}
+
+:where( .sc-passkeys-notice.is-info ) {
+	border-inline-start-color: #72aee6;
+}
+
+:where( .sc-passkeys-manage__part ) {
+	margin-top: 1.5em;
+}
+
+:where( .sc-passkeys-manage__part ) h3 {
+	margin: 0 0 0.5em;
+	font-size: 1.1em;
+}
+
+:where( .sc-passkeys-manage .sc-passkeys-profile__codes ) {
+	background: transparent;
+	border-color: color-mix( in srgb, currentcolor 25%, transparent );
+}
+
+/* On a phone each passkey is a card: its name, then each cell under its heading. */
+@media screen and (max-width: 600px) {
+	.sc-passkeys-manage__list thead {
+		display: none;
+	}
+
+	.sc-passkeys-manage__list,
+	.sc-passkeys-manage__list tbody,
+	.sc-passkeys-manage__list tr,
+	.sc-passkeys-manage__list td {
+		display: block;
+		width: 100%;
+	}
+
+	.sc-passkeys-manage__list tr {
+		padding: 0.75em 0;
+		border-bottom: 1px solid color-mix( in srgb, currentcolor 20%, transparent );
+	}
+
+	.sc-passkeys-manage__list td {
+		box-sizing: border-box;
+		padding: 0.15em 0;
+		border: 0;
+	}
+
+	.sc-passkeys-manage__list td[data-colname]:not(.sc-passkeys-profile__actions)::before {
+		content: attr(data-colname) ": ";
+		font-weight: 600;
+	}
+
+	.sc-passkeys-manage__list .sc-passkeys-profile__actions {
+		padding-top: 0.5em;
+		white-space: normal;
+	}
+}

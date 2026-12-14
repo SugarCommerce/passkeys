@@ -108,18 +108,8 @@ final class Profile {
 			$this->load();
 		}
 
-		$own    = get_current_user_id() === $user->ID;
-		$config = array(
-			'root'     => esc_url_raw( rest_url( $this->namespace . '/' ) ),
-			'nonce'    => wp_create_nonce( 'wp_rest' ),
-			'user'     => $own ? 0 : $user->ID,
-			'own'      => $own,
-			'passkeys' => array_map( static fn( Passkey $passkey ): array => $passkey->to_array(), $this->passkeys->for_user( $user->ID ) ),
-			'account'  => $this->passkeys->account( $user ),
-			'signals'  => $own ? $this->passkeys->signals( $user ) : array(),
-			'reauth'   => wp_login_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), true ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Only handed to wp_login_url(), which encodes it.
-			'words'    => Scripts::words(),
-		);
+		$config = $this->config( $user );
+		$own    = $config['own'];
 
 		?>
 		<div class="sc-passkeys-profile" id="passkeys" data-passkeys-profile="<?php echo esc_attr( (string) wp_json_encode( $config ) ); ?>">
@@ -136,7 +126,7 @@ final class Profile {
 				<div class="sc-passkeys-profile__add form-wrap" hidden>
 					<div class="form-field sc-passkeys-profile__field">
 						<label for="sc-passkey-name"><?php esc_html_e( 'New Passkey Name', 'sugarcommerce' ); ?></label>
-						<input type="text" size="30" id="sc-passkey-name" class="input" maxlength="<?php echo (int) Passkeys::MAX_NAME; ?>" aria-describedby="sc-passkey-name-description" autocomplete="off" spellcheck="false">
+						<input type="text" size="30" id="sc-passkey-name" class="input sc-passkeys-profile__name" maxlength="<?php echo (int) Passkeys::MAX_NAME; ?>" aria-describedby="sc-passkey-name-description" autocomplete="off" spellcheck="false">
 						<p class="description" id="sc-passkey-name-description"><?php esc_html_e( 'Optional. Leave it blank to name it after your device or password manager.', 'sugarcommerce' ); ?></p>
 					</div>
 					<button type="button" class="button button-secondary sc-passkeys-profile__add-button"><?php esc_html_e( 'Add Passkey', 'sugarcommerce' ); ?></button>
@@ -156,6 +146,33 @@ final class Profile {
 			<div class="sc-passkeys-profile__account"></div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * What profile.js starts from: where the routes are, a nonce, the
+	 * account's passkeys and settings, and the words. The same for the
+	 * profile screen and the front-end section (Screens\Manage).
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param WP_User $user The account on screen.
+	 *
+	 * @return array{root: string, nonce: string, user: int, own: bool, passkeys: array<int, array<string, mixed>>, account: array<string, mixed>|null, signals: array<string, mixed>, reauth: string, words: array<string, string>}
+	 */
+	public function config( WP_User $user ): array {
+		$own = get_current_user_id() === $user->ID;
+
+		return array(
+			'root'     => esc_url_raw( rest_url( $this->namespace . '/' ) ),
+			'nonce'    => wp_create_nonce( 'wp_rest' ),
+			'user'     => $own ? 0 : $user->ID,
+			'own'      => $own,
+			'passkeys' => array_map( static fn( Passkey $passkey ): array => $passkey->to_array(), $this->passkeys->for_user( $user->ID ) ),
+			'account'  => $this->passkeys->account( $user ),
+			'signals'  => $own ? $this->passkeys->signals( $user ) : array(),
+			'reauth'   => wp_login_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), true ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized,WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Only handed to wp_login_url(), which encodes it.
+			'words'    => Scripts::words(),
+		);
 	}
 
 	/**

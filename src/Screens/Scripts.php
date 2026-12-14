@@ -103,6 +103,7 @@ final class Scripts {
 			'download'        => __( 'Download', 'sugarcommerce' ),
 			'details'     => __( 'Show more details', 'sugarcommerce' ),
 			'reauth'      => __( 'Confirm it is you', 'sugarcommerce' ),
+			'framed'      => __( 'Open this page on its own, not inside another site, to manage your passkeys.', 'sugarcommerce' ),
 		);
 	}
 }
