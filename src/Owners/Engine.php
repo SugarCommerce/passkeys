@@ -108,11 +108,6 @@ final class Engine {
 	private Challenges $challenges;
 
 	/**
-	 * The site, once worked out.
-	 */
-	private ?RelyingParty $site = null;
-
-	/**
 	 * Make the engine.
 	 *
 	 * @since 1.1.0
@@ -171,20 +166,18 @@ final class Engine {
 	 * @throws InvalidArgumentException When the site cannot have passkeys (not HTTPS).
 	 */
 	public function site(): RelyingParty {
-		if ( null === $this->site ) {
-			$site = $this->settings['site'] ?? null;
+		$site = $this->settings['site'] ?? null;
 
-			$this->site = match ( true ) {
-				$site instanceof RelyingParty => $site,
-				is_callable( $site )          => $site(),
-				default                       => RelyingParty::for_site(
-					array( home_url(), site_url() ),
-					wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES )
-				),
-			};
-		}
-
-		return $this->site;
+		// Worked out each time, not kept: the site's address can change
+		// in one process (a test, a multisite switch), and it is cheap.
+		return match ( true ) {
+			$site instanceof RelyingParty => $site,
+			is_callable( $site )          => $site(),
+			default                       => RelyingParty::for_site(
+				array( home_url(), site_url() ),
+				wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES )
+			),
+		};
 	}
 
 	/**

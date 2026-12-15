@@ -15,6 +15,7 @@ use SugarCommerce\Passkeys\Cose\Algorithm;
 use SugarCommerce\Passkeys\Models\Passkey;
 use SugarCommerce\Passkeys\Models\SignIn as UserSignIn;
 use SugarCommerce\Passkeys\Owners\Engine;
+use SugarCommerce\Passkeys\RelyingParty;
 use SugarCommerce\Passkeys\Owners\SignIn;
 use SugarCommerce\Passkeys\Passkeys;
 use SugarCommerce\Passkeys\Stores\Memory;
@@ -473,6 +474,38 @@ final class EngineTest extends TestCase {
 		$this->assertError( 'test_passkey_insecure', $engine->request_options() );
 		$this->assertError( 'test_passkey_insecure', $engine->creation_options( 1 ) );
 		$this->assertError( 'test_passkey_insecure', $engine->authenticate( array() ) );
+	}
+
+	/**
+	 * The site is asked each time, so an address that changes (a test, a
+	 * multisite switch) is never answered from what it was.
+	 *
+	 * @return void
+	 */
+	public function test_the_site_is_worked_out_each_time(): void {
+		$secure = false;
+		$engine = new Engine(
+			'test',
+			$this->customers,
+			$this->store,
+			array(
+				'site' => static function () use ( &$secure ): RelyingParty {
+					if ( ! $secure ) {
+						throw new InvalidArgumentException( 'Passkeys need HTTPS' );
+					}
+
+					return new RelyingParty( 'example.com', 'Example', array( 'https://example.com' ) );
+				},
+			)
+		);
+
+		$this->assertFalse( $engine->available() );
+
+		$secure = true;
+		$this->assertTrue( $engine->available() );
+
+		$secure = false;
+		$this->assertFalse( $engine->available() );
 	}
 
 	/**
