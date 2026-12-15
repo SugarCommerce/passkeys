@@ -42,6 +42,22 @@ final class Scripts {
 	}
 
 	/**
+	 * Load the Passkeys section's script and styles (profile.js, with the
+	 * client, and passkeys.css): for a section drawn by a plugin of its
+	 * own, such as an owner type's (Owners\Screen).
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $context The plugin's prefix.
+	 *
+	 * @return void
+	 */
+	public static function manage( string $context ): void {
+		Assets::enqueue_script( $context . '-passkeys-profile', __FILE__, 'js/profile.js', array( self::client( $context ) ) );
+		Assets::enqueue_style( $context . '-passkeys', __FILE__, 'css/passkeys.css' );
+	}
+
+	/**
 	 * The words the scripts show.
 	 *
 	 * @since 1.0.0

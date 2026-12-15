@@ -13,6 +13,7 @@ declare( strict_types=1 );
 namespace SugarCommerce\Passkeys\Traits\Owners;
 
 use SugarCommerce\Passkeys\Models\Passkey;
+use SugarCommerce\Security\Base64Url;
 use WP_Error;
 
 /**
@@ -35,6 +36,35 @@ trait Managing {
 	 */
 	public function for_owner( int $owner_id ): array {
 		return $owner_id > 0 ? $this->store->for_owner( $owner_id ) : array();
+	}
+
+	/**
+	 * What the owner's password manager should show for their passkeys,
+	 * for the WebAuthn signals that keep it up to date: the site, the
+	 * handle and the names. Empty for an owner with no handle yet.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param int $owner_id The owner.
+	 *
+	 * @return array{rpId: string, userId: string, name: string, displayName: string}|array{}
+	 */
+	public function signals( int $owner_id ): array {
+		$handle = $owner_id > 0 ? $this->existing_handle( $owner_id ) : '';
+
+		if ( '' === $handle || ! $this->available() ) {
+			return array();
+		}
+
+		$name    = $this->owner->name( $owner_id );
+		$display = $this->owner->display_name( $owner_id );
+
+		return array(
+			'rpId'        => $this->site()->id,
+			'userId'      => Base64Url::encode( $handle ),
+			'name'        => $name,
+			'displayName' => '' !== $display ? $display : $name,
+		);
 	}
 
 	/**

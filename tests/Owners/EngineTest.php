@@ -476,6 +476,24 @@ final class EngineTest extends TestCase {
 	}
 
 	/**
+	 * The password manager's signals: the site, the customer's handle and
+	 * names; nothing before they have a handle.
+	 *
+	 * @return void
+	 */
+	public function test_signals_name_the_customer_once_they_have_a_handle(): void {
+		$this->assertSame( array(), $this->engine->signals( 1 ) );
+
+		$options = $this->engine->creation_options( 1 );
+		$signals = $this->engine->signals( 1 );
+
+		$this->assertSame( 'example.com', $signals['rpId'] );
+		$this->assertSame( $options['user']['id'], $signals['userId'] );
+		$this->assertSame( 'customer1@example.com', $signals['name'] );
+		$this->assertSame( array(), $this->engine->signals( 0 ) );
+	}
+
+	/**
 	 * `user` is the Passkeys engine's, never an owner type.
 	 *
 	 * @return void
