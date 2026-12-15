@@ -69,6 +69,8 @@ final class Screen {
 	 *     @type string                $buttons      One of Manage::BUTTONS. `icons`.
 	 *     @type string                $table_class  The list's classes, in place of the library's.
 	 *     @type string                $button_class The buttons' classes, in place of `wp-element-button`.
+	 *     @type array<string, string> $labels       The name box's label, its help and the add button (Manage::labels()), any of them.
+	 *     @type array<string, string> $columns      The list's headings (Manage::columns()), any of them.
 	 * }
 	 *
 	 * @return string Empty for no owner.
@@ -90,6 +92,8 @@ final class Screen {
 			'buttons'      => 'icons',
 			'table_class'  => '',
 			'button_class' => '',
+			'labels'       => array(),
+			'columns'      => array(),
 		);
 
 		$compact = (bool) $args['compact'];
@@ -129,16 +133,30 @@ final class Screen {
 				'icons'       => 'icons' === $buttons,
 				'table_class' => '' !== $table ? $table : 'sc-passkeys-manage__list',
 				'button'      => ( '' !== $button ? $button : 'wp-element-button' ) . ' sc-passkeys-button',
-				'columns'     => array(
-					'name'    => __( 'Name', 'sugarcommerce' ),
-					'created' => __( 'Created', 'sugarcommerce' ),
-					'used'    => __( 'Last Used', 'sugarcommerce' ),
-					'manage'  => __( 'Manage', 'sugarcommerce' ),
-				),
+				'columns'     => self::words( Manage::columns(), (array) $args['columns'] ),
+				'labels'      => self::words( Manage::labels(), (array) $args['labels'] ),
 				'samples'     => array(),
 				'max_name'    => Engine::MAX_NAME,
 			)
 		);
+	}
+
+	/**
+	 * The library's words, with a plugin's in place of any it names.
+	 *
+	 * @param array<string, string> $words  The library's.
+	 * @param array<mixed>          $theirs The plugin's.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function words( array $words, array $theirs ): array {
+		foreach ( array_intersect_key( $theirs, $words ) as $key => $word ) {
+			if ( is_string( $word ) && '' !== $word ) {
+				$words[ $key ] = $word;
+			}
+		}
+
+		return $words;
 	}
 
 	/**

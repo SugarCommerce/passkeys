@@ -200,6 +200,7 @@ final class Manage {
 			'table_class' => '' !== $display['table_class'] ? $display['table_class'] : 'sc-passkeys-manage__list',
 			'button'      => ( '' !== $display['button_class'] ? $display['button_class'] : 'wp-element-button' ) . ' sc-passkeys-button',
 			'columns'     => self::columns(),
+			'labels'      => self::labels(),
 			'samples'     => null === $config ? self::samples( $display['dates'] ) : array(),
 			'max_name'    => Passkeys::MAX_NAME,
 		);
@@ -255,11 +256,28 @@ final class Manage {
 	}
 
 	/**
+	 * The words around the name box: its label, its help and the button.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return array{name: string, help: string, add: string}
+	 */
+	public static function labels(): array {
+		return array(
+			'name' => __( 'New Passkey Name', 'sugarcommerce' ),
+			'help' => __( 'Optional. Leave it blank to name it after your device or password manager.', 'sugarcommerce' ),
+			'add'  => __( 'Add Passkey', 'sugarcommerce' ),
+		);
+	}
+
+	/**
 	 * The column headings.
+	 *
+	 * @since 1.1.0
 	 *
 	 * @return array<string, string>
 	 */
-	private static function columns(): array {
+	public static function columns(): array {
 		return array(
 			'name'    => __( 'Name', 'sugarcommerce' ),
 			'created' => __( 'Created', 'sugarcommerce' ),

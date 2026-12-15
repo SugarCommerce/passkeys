@@ -9,7 +9,7 @@
  * profile.js finds its parts by them.
  *
  * @package SugarCommerce\Passkeys
- * @version 1.0.0
+ * @version 1.1.0
  *
  * @var string                $id          The section's element id, unique on the page.
  * @var string                $config      What profile.js starts from, as JSON; '' in the editor.
@@ -22,6 +22,7 @@
  * @var string                $table_class The list's classes: the theme's look, or a shop's.
  * @var string                $button      The buttons' classes.
  * @var array<string, string> $columns     The list's headings.
+ * @var array<string, string> $labels      The name box's label (`name`), its help (`help`) and the add button (`add`).
  * @var array<int, array{name: string, kind: string, created: string, created_full: string, used: string, used_full: string}> $samples
  *                                         The editor's made-up passkeys.
  * @var int                   $max_name    The longest name a passkey can have.
@@ -40,13 +41,13 @@ defined( 'ABSPATH' ) || exit;
 	<div class="sc-passkeys-profile__add sc-passkeys-manage__add"<?php echo $preview ? '' : ' hidden'; ?>>
 		<?php if ( ! $compact ) : ?>
 			<p class="sc-passkeys-manage__field">
-				<label for="<?php echo esc_attr( $id . '-name' ); ?>"><?php esc_html_e( 'New Passkey Name', 'sugarcommerce' ); ?></label>
+				<label for="<?php echo esc_attr( $id . '-name' ); ?>"><?php echo esc_html( $labels['name'] ); ?></label>
 				<input type="text" id="<?php echo esc_attr( $id . '-name' ); ?>" class="sc-passkeys-profile__name" maxlength="<?php echo (int) $max_name; ?>" aria-describedby="<?php echo esc_attr( $id . '-name-help' ); ?>" autocomplete="off" spellcheck="false">
-				<span class="sc-passkeys-manage__help" id="<?php echo esc_attr( $id . '-name-help' ); ?>"><?php esc_html_e( 'Optional. Leave it blank to name it after your device or password manager.', 'sugarcommerce' ); ?></span>
+				<span class="sc-passkeys-manage__help" id="<?php echo esc_attr( $id . '-name-help' ); ?>"><?php echo esc_html( $labels['help'] ); ?></span>
 			</p>
 		<?php endif; ?>
 		<p>
-			<button type="button" class="<?php echo esc_attr( $button ); ?> sc-passkeys-profile__add-button"><?php esc_html_e( 'Add Passkey', 'sugarcommerce' ); ?></button>
+			<button type="button" class="<?php echo esc_attr( $button ); ?> sc-passkeys-profile__add-button"><?php echo esc_html( $labels['add'] ); ?></button>
 		</p>
 	</div>
 	<p class="sc-passkeys-profile__unsupported" hidden><?php esc_html_e( 'This browser cannot make passkeys. Try a current version of Safari, Chrome, Edge or Firefox.', 'sugarcommerce' ); ?></p>
