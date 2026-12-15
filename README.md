@@ -210,6 +210,36 @@ What the database holds of a passkey is its public key: nothing in a copy
 of the table signs anybody in. Recovery codes and invite keys are kept as
 password hashes.
 
+## Passkeys for something other than an account
+
+A shop's customers, a members list: people who are not WordPress accounts
+and sign in some other way can have passkeys too. `Owners\Engine` runs the
+same ceremonies for an owner type of your own -- `Owners\Owner` says who
+exists, what a password manager calls them and where their user handle is
+kept; `Owners\Store` is its table -- and `Owners\Routes` gives the browser
+client (`passkeys.js`) its routes, leaving who is signed in, and the session
+a sign-in starts, to you:
+
+```php
+use SugarCommerce\Passkeys\Owners\Engine;
+use SugarCommerce\Passkeys\Owners\Routes;
+
+$engine = new Engine( 'myshop', new MyCustomers(), new MyCustomerPasskeys() );
+
+( new Routes( $engine, 'myshop/v1', 'account', [
+	'owner'     => fn( $request ) => my_shop_customer_id(),
+	'guard'     => fn( $request, string $action ) => null, // a switch, a nonce, a bot check, a limit
+	'signed_in' => fn( $sign_in, $request ) => my_shop_start_session( $sign_in->owner_id ),
+] ) )->hooks();
+```
+
+Every sign-in is discoverable and needs the user verified, so nothing says
+whether an address has passkeys. A passkey signs in only its own owner type
+and owner -- never a WordPress account, and the Passkeys engine never signs
+a customer in -- with the handle it was made with, which it keeps, so
+`move()` (two records of one person made one) leaves it working.
+`forget()` takes an owner's passkeys and handle when the owner goes.
+
 ## Without the screens
 
 The verifier works on its own, for a flow of your own:

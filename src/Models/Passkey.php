@@ -44,6 +44,14 @@ final readonly class Passkey {
 	 * @param string   $name            The owner's name for it.
 	 * @param string   $created_at      UTC, `Y-m-d H:i:s`.
 	 * @param string   $last_used_at    UTC, or '' for never.
+	 * @param string   $owner           What owns it: `user` (a WordPress account,
+	 *                                  the Passkeys engine's), or another owner
+	 *                                  type (Owners\Engine's), when `user_id` is
+	 *                                  that owner's ID.
+	 * @param string   $user_handle     The user handle it was made with, raw, when
+	 *                                  the store keeps one with the passkey (an
+	 *                                  owner type's do); '' for a WordPress account's,
+	 *                                  which is the account's own (Handles).
 	 */
 	public function __construct(
 		public int $id,
@@ -59,6 +67,8 @@ final readonly class Passkey {
 		public string $name,
 		public string $created_at,
 		public string $last_used_at = '',
+		public string $owner = 'user',
+		public string $user_handle = '',
 	) {}
 
 	/**

@@ -13,15 +13,17 @@ declare( strict_types=1 );
 namespace SugarCommerce\Passkeys\Stores;
 
 use SugarCommerce\Passkeys\Models\Passkey;
+use SugarCommerce\Passkeys\Owners\Store as OwnerStore;
 use SugarCommerce\Passkeys\Store;
 
 /**
  * A store for tests, and the reference for what a table must do: a
- * credential ID is unique across every account.
+ * credential ID is unique across every account. It is a store for an
+ * owner type too (Owners\Store), where `user_id` is the owner's ID.
  *
  * @since 1.0.0
  */
-final class Memory implements Store {
+final class Memory implements Store, OwnerStore {
 
 	/**
 	 * The passkeys, by row.
@@ -164,6 +166,40 @@ final class Memory implements Store {
 		}
 
 		return count( $mine );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 1.1.0
+	 */
+	public function for_owner( int $owner_id ): array {
+		return $this->for_user( $owner_id );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 1.1.0
+	 */
+	public function remove_for_owner( int $owner_id ): int {
+		return $this->remove_for_user( $owner_id );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @since 1.1.0
+	 */
+	public function move( int $from, int $to ): int {
+		$moved = 0;
+
+		foreach ( $this->for_user( $from ) as $passkey ) {
+			$this->change( $passkey->id, array( 'user_id' => $to ) );
+			++$moved;
+		}
+
+		return $moved;
 	}
 
 	/**

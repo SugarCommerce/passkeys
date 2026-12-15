@@ -267,8 +267,9 @@
 	/**
 	 * A client for one plugin's routes.
 	 *
-	 * @param {{ root: string, nonce?: string, words?: Record<string, string> }} config
-	 *        The REST namespace URL, a wp_rest nonce when signed in, and the sentences to show (Scripts::words()).
+	 * @param {{ root: string, nonce?: string, headers?: Record<string, string>, words?: Record<string, string> }} config
+	 *        The REST namespace URL, a wp_rest nonce when signed in, headers of the plugin's own to send
+	 *        with every request, and the sentences to show (Scripts::words()).
 	 */
 	function client( config ) {
 		const words = Object.assign( {}, DEFAULT_WORDS, config.words || {} );
@@ -330,6 +331,9 @@
 			if ( config.nonce ) {
 				headers[ 'X-WP-Nonce' ] = config.nonce;
 			}
+
+			// Headers of the plugin's own, such as a nonce its routes check.
+			Object.assign( headers, config.headers || {} );
 
 			const response = await fetch( address( path, query ), {
 				method: override ? 'POST' : method,
@@ -413,8 +417,9 @@
 			/**
 			 * Sign in with a passkey.
 			 *
-			 * @param {{ remember?: boolean, redirectTo?: string, autofill?: boolean, signal?: AbortSignal }} [options]
-			 *        `autofill` waits quietly for the person to pick a passkey from the username box's suggestions.
+			 * @param {{ remember?: boolean, redirectTo?: string, autofill?: boolean, signal?: AbortSignal, extra?: object|function(): Promise<object> }} [options]
+			 *        `autofill` waits quietly for the person to pick a passkey from the username box's suggestions;
+			 *        `extra` is more to send with the sign-in, or a function giving it once a passkey is picked.
 			 * @returns {Promise<{ signed_in: boolean, redirect_to: string }>}
 			 */
 			async signIn( options = {} ) {
@@ -438,12 +443,16 @@
 					throw fromBrowser( error, words, started );
 				}
 
+				// More for the plugin's own route -- a bot check's token, say --
+				// asked for once a passkey has been picked, so it is fresh.
+				const extra = typeof options.extra === 'function' ? await options.extra() : options.extra;
+
 				try {
-					return await request( 'POST', 'sign-in', {
+					return await request( 'POST', 'sign-in', Object.assign( {}, extra || {}, {
 						credential: asJSON( credential ),
 						remember: !! options.remember,
 						redirect_to: options.redirectTo || '',
-					} );
+					} ) );
 				} catch ( error ) {
 					// A passkey this site does not know is left alone in the
 					// password manager: it may be another site's at the same
