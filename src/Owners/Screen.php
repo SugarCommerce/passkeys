@@ -32,6 +32,14 @@ use SugarCommerce\Passkeys\Screens\Templates;
 final class Screen {
 
 	/**
+	 * The kinds of notice the section says: done, not done, and anything
+	 * else (a prompt closed).
+	 *
+	 * @var string[]
+	 */
+	public const array NOTICE_KINDS = array( 'success', 'error', 'info' );
+
+	/**
 	 * Sections drawn on this page, for unique element ids.
 	 *
 	 * @var int
@@ -71,6 +79,8 @@ final class Screen {
 	 *     @type string                $button_class The buttons' classes, in place of `wp-element-button`.
 	 *     @type array<string, string> $labels       The name box's label, its help and the add button (Manage::labels()), any of them.
 	 *     @type array<string, string> $columns      The list's headings (Manage::columns()), any of them.
+	 *     @type array<string, string> $notice_icons Markup put at the start of a notice of each kind (`success`,
+	 *                                               `error`, `info`), so it carries the plugin's own icon; none.
 	 * }
 	 *
 	 * @return string Empty for no owner.
@@ -94,6 +104,7 @@ final class Screen {
 			'button_class' => '',
 			'labels'       => array(),
 			'columns'      => array(),
+			'notice_icons' => array(),
 		);
 
 		$compact = (bool) $args['compact'];
@@ -119,6 +130,7 @@ final class Screen {
 			'buttons'  => $buttons,
 			'icons'    => Manage::ICONS,
 			'classes'  => array( 'button' => $button ),
+			'notices'  => self::notice_icons( (array) $args['notice_icons'] ),
 		);
 
 		return Templates::loader( $this->context )->html(
@@ -157,6 +169,27 @@ final class Screen {
 		}
 
 		return $words;
+	}
+
+	/**
+	 * The plugin's icon for each kind of notice it names, as markup. The
+	 * plugin made it, so it is passed as it is; an unknown kind or an empty
+	 * string is left out.
+	 *
+	 * @param array<mixed> $icons Kind => markup.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function notice_icons( array $icons ): array {
+		$kept = array();
+
+		foreach ( array_intersect_key( $icons, array_flip( self::NOTICE_KINDS ) ) as $kind => $markup ) {
+			if ( is_string( $markup ) && '' !== trim( $markup ) ) {
+				$kept[ $kind ] = $markup;
+			}
+		}
+
+		return $kept;
 	}
 
 	/**

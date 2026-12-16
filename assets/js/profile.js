@@ -62,6 +62,7 @@
 		const days     = new Intl.DateTimeFormat( document.documentElement.lang || undefined, { dateStyle: 'medium' } );
 		const relative = new Intl.RelativeTimeFormat( document.documentElement.lang || undefined, { numeric: 'auto' } );
 		const icons    = front && config.buttons === 'icons' ? config.icons || {} : null;
+		const marks    = front ? config.notices || {} : {};
 		const onlyId   = ( root.id || 'sc-passkeys' ) + '-only';
 		let passkeys   = config.passkeys || [];
 		let account    = config.account || null;
@@ -196,7 +197,8 @@
 		 * link to sign in again.
 		 *
 		 * @param {string}  message The sentence; '' to clear.
-		 * @param {string}  [type]  `success` or `error`.
+		 * @param {string}  [type]  `success`, `error` or `info`: the element's
+		 *                          `is-{type}`, and the plugin's icon for it.
 		 * @param {string}  [code]  The error code, if any.
 		 */
 		function say( message, type = 'success', code = '' ) {
@@ -227,7 +229,17 @@
 				);
 			}
 
-			notice.append( el( 'div', { className: front ? 'sc-passkeys-notice is-' + type : 'notice inline notice-' + type }, [ line ] ) );
+			const box = el( 'div', { className: front ? 'sc-passkeys-notice is-' + type : 'notice inline notice-' + type } );
+
+			// The plugin's own icon for this kind (Owners\Screen `notice_icons`), its markup.
+			if ( marks[ type ] ) {
+				const art     = document.createElement( 'template' );
+				art.innerHTML = marks[ type ];
+				box.append( art.content );
+			}
+
+			box.append( line );
+			notice.append( box );
 		}
 
 		/**

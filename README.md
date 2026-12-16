@@ -240,6 +240,13 @@ a customer in -- with the handle it was made with, which it keeps, so
 `move()` (two records of one person made one) leaves it working.
 `forget()` takes an owner's passkeys and handle when the owner goes.
 
+`Owners\Screen` draws the owner's Passkeys section on a page of yours:
+add, rename and remove, through those routes, in your words (`words`,
+`labels`, `columns`) and your theme's buttons (`button_class`). Each notice
+it says is `.sc-passkeys-notice` with its kind, `is-success`, `is-error`
+or `is-info`; `notice_icons` puts your own icon at its start, markup per
+kind -- none by default.
+
 ## Without the screens
 
 The verifier works on its own, for a flow of your own:
