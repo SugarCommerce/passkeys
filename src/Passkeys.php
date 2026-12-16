@@ -155,13 +155,35 @@ final class Passkeys {
 	 * @return void
 	 */
 	public function hooks(): void {
-		add_action( 'deleted_user', array( $this, 'forget_user' ) );
+		add_action( 'deleted_user', array( $this, 'user_deleted' ) );
 		$this->guard_passwords();
 		$this->notify_owners();
 		add_filter( 'wp_new_user_notification_email', array( $this, 'new_user_email' ), 10, 2 );
 		add_action( 'profile_update', array( $this, 'account_updated' ), 10, 2 );
 		add_action( 'wp_set_password', array( $this, 'password_set' ), 10, 2 );
 		$this->answer_for_personal_data();
+	}
+
+	/**
+	 * Forget a deleted account: the `deleted_user` action.
+	 *
+	 * On a network core fires it for an account only taken off one site,
+	 * too (wp_delete_user(), as WP-CLI's `user delete` calls it). That
+	 * account is still there and still signs in, so it keeps everything;
+	 * one deleted from the network has gone by the time this is told.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $user_id The account.
+	 *
+	 * @return void
+	 */
+	public function user_deleted( int $user_id ): void {
+		if ( is_multisite() && false !== get_userdata( $user_id ) ) {
+			return;
+		}
+
+		$this->forget_user( $user_id );
 	}
 
 	/**

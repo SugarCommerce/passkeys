@@ -150,6 +150,32 @@ final class ManagingTest extends TestCase {
 	}
 
 	/**
+	 * Taken off one site of a network, the account is still there and
+	 * keeps its passkeys; deleted from the network, it takes them.
+	 *
+	 * @return void
+	 */
+	public function test_an_account_taken_off_one_site_of_a_network_keeps_its_passkeys(): void {
+		$this->add( ts_user( 1, true ), new Authenticator() );
+		$this->passkeys->hooks();
+
+		$GLOBALS['ts_multisite'] = true;
+
+		// wp_delete_user() on a network: the account's row stays.
+		do_action( 'deleted_user', 1 );
+
+		$this->assertCount( 1, $this->passkeys->for_user( 1 ) );
+		$this->assertNotSame( '', get_user_meta( 1, 'test_passkey_handle', true ) );
+
+		// wpmu_delete_user(): the row has gone.
+		unset( $GLOBALS['ts_users'][1] );
+		do_action( 'deleted_user', 1 );
+
+		$this->assertSame( array(), $this->passkeys->for_user( 1 ) );
+		$this->assertSame( '', get_user_meta( 1, 'test_passkey_handle', true ) );
+	}
+
+	/**
 	 * Assert a WP_Error with a code.
 	 *
 	 * @param string $code  The code.

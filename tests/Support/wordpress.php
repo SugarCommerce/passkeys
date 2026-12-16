@@ -32,6 +32,7 @@ function ts_reset(): void {
 	$GLOBALS['ts_session']    = array();
 	$GLOBALS['ts_cookie']     = null;
 	$GLOBALS['ts_policy']     = array();
+	$GLOBALS['ts_multisite']  = false;
 }
 
 /**
@@ -212,7 +213,7 @@ function site_url( $path = '' ) {
 }
 
 function is_multisite() {
-	return false;
+	return $GLOBALS['ts_multisite'];
 }
 
 function wp_authenticate_spam_check( $user ) {

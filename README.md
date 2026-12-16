@@ -202,7 +202,8 @@ given the account, turns it off.
   ```
 
 * **Deleting the account** removes its passkeys, recovery codes, handle and
-  choices (`deleted_user`), on a network too.
+  choices (`deleted_user`), on a network too. One only taken off a site of a
+  network is still an account, and keeps them.
 * The privacy policy guide is given words for all of it, and an add-on's own
   rows join the export and erasure on `myplugin_personal_data_groups`.
 
