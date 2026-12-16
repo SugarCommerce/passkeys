@@ -271,7 +271,7 @@ final class Engine {
 
 		$passkey = new Passkey(
 			id: 0,
-			user_id: $owner_id,
+			owner_id: $owner_id,
 			credential_id: $new->credential_id,
 			public_key: $new->public_key,
 			algorithm: $new->algorithm->value,
@@ -348,7 +348,7 @@ final class Engine {
 			// This engine's owner type only, an owner still there, and a
 			// passkey that knows the handle it was made with. One refusal
 			// for all: nothing says whether a passkey, or an owner, exists.
-			if ( null === $passkey || $passkey->owner !== $this->owner->type() || '' === $passkey->user_handle || ! $this->owner->exists( $passkey->user_id ) ) {
+			if ( null === $passkey || $passkey->owner !== $this->owner->type() || '' === $passkey->user_handle || ! $this->owner->exists( $passkey->owner_id ) ) {
 				throw new Failure( Reason::WrongCredential, 'no passkey with that ID for this owner type' );
 			}
 
@@ -363,7 +363,7 @@ final class Engine {
 
 		$this->store->touch( $passkey->id, $assertion->sign_count, $assertion->backed_up, self::now() );
 
-		return new SignIn( $this->owner->type(), $passkey->user_id, $this->store->get( $passkey->id ) ?? $passkey );
+		return new SignIn( $this->owner->type(), $passkey->owner_id, $this->store->get( $passkey->id ) ?? $passkey );
 	}
 
 	/**

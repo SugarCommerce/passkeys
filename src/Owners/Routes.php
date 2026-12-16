@@ -286,7 +286,7 @@ final class Routes {
 		}
 
 		$shown = $passkey->to_array();
-		unset( $shown['user_id'] );
+		unset( $shown['owner_id'] );
 
 		return $shown;
 	}

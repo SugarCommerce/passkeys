@@ -44,9 +44,9 @@ trait Notifying {
 		$c = $this->context;
 
 		add_action( "{$c}_passkey_registered", fn( $passkey, $user ) => $this->tell( $user, 'added', $passkey ), 20, 2 );
-		add_action( "{$c}_passkey_removed", fn( $passkey ) => $this->tell( get_userdata( $passkey->user_id ), 'removed', $passkey ), 20 );
+		add_action( "{$c}_passkey_removed", fn( $passkey ) => $this->tell( get_userdata( $passkey->owner_id ), 'removed', $passkey ), 20 );
 		add_action( "{$c}_passkey_registered", fn( $passkey, $user ) => $this->tell_admin( $user, 'added', $passkey ), 20, 2 );
-		add_action( "{$c}_passkey_removed", fn( $passkey ) => $this->tell_admin( get_userdata( $passkey->user_id ), 'removed', $passkey ), 20 );
+		add_action( "{$c}_passkey_removed", fn( $passkey ) => $this->tell_admin( get_userdata( $passkey->owner_id ), 'removed', $passkey ), 20 );
 		add_action( "{$c}_passkeys_only_changed", fn( $user, $on ) => $this->tell( $user, $on ? 'passwords_off' : 'passwords_on' ), 20, 2 );
 		add_action( "{$c}_recovery_codes_made", fn( $user ) => $this->tell( $user, 'codes_made' ), 20 );
 		add_action( "{$c}_recovery_code_used", fn( $user, $left ) => $this->tell( $user, 'code_used', null, (int) $left ), 20, 2 );

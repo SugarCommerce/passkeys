@@ -19,7 +19,7 @@ use SugarCommerce\Passkeys\Store;
 /**
  * A store for tests, and the reference for what a table must do: a
  * credential ID is unique across every account. It is a store for an
- * owner type too (Owners\Store), where `user_id` is the owner's ID.
+ * owner type too (Owners\Store), where `owner_id` is the owner's ID.
  *
  * @since 1.0.0
  */
@@ -66,12 +66,12 @@ final class Memory implements Store, OwnerStore {
 	 *
 	 * @since 1.0.0
 	 */
-	public function counts( array $user_ids ): array {
+	public function counts( array $owner_ids ): array {
 		$counts = array();
 
 		foreach ( $this->rows as $passkey ) {
-			if ( in_array( $passkey->user_id, $user_ids, true ) ) {
-				$counts[ $passkey->user_id ] = ( $counts[ $passkey->user_id ] ?? 0 ) + 1;
+			if ( in_array( $passkey->owner_id, $owner_ids, true ) ) {
+				$counts[ $passkey->owner_id ] = ( $counts[ $passkey->owner_id ] ?? 0 ) + 1;
 			}
 		}
 
@@ -91,7 +91,7 @@ final class Memory implements Store, OwnerStore {
 	 * @since 1.0.0
 	 */
 	public function for_user( int $user_id ): array {
-		$mine = array_filter( $this->rows, static fn( Passkey $passkey ): bool => $passkey->user_id === $user_id );
+		$mine = array_filter( $this->rows, static fn( Passkey $passkey ): bool => $passkey->owner_id === $user_id );
 
 		krsort( $mine );
 
@@ -195,7 +195,7 @@ final class Memory implements Store, OwnerStore {
 		$moved = 0;
 
 		foreach ( $this->for_user( $from ) as $passkey ) {
-			$this->change( $passkey->id, array( 'user_id' => $to ) );
+			$this->change( $passkey->id, array( 'owner_id' => $to ) );
 			++$moved;
 		}
 

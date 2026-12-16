@@ -33,7 +33,7 @@ final class RegisteringTest extends TestCase {
 		$passkey = $this->add( $user, new Authenticator(), 'MacBook' );
 
 		$this->assertInstanceOf( Passkey::class, $passkey );
-		$this->assertSame( 1, $passkey->user_id );
+		$this->assertSame( 1, $passkey->owner_id );
 		$this->assertSame( 'MacBook', $passkey->name );
 		$this->assertSame( array( $passkey ), $this->passkeys->for_user( 1 ) );
 		$this->assertCount( 1, ts_fired( 'test_passkey_registered' ) );

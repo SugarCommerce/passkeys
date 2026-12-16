@@ -80,7 +80,7 @@ trait Managing {
 	public function get( int $owner_id, int $id ): Passkey|WP_Error {
 		$passkey = $owner_id > 0 ? $this->store->get( $id ) : null;
 
-		if ( null === $passkey || $passkey->user_id !== $owner_id || $passkey->owner !== $this->owner->type() ) {
+		if ( null === $passkey || $passkey->owner_id !== $owner_id || $passkey->owner !== $this->owner->type() ) {
 			return $this->error( 'not_found', __( 'That passkey is not on this account.', 'sugarcommerce' ), 404 );
 		}
 

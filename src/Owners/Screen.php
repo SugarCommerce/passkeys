@@ -109,7 +109,7 @@ final class Screen {
 			'headers'  => array_map( 'strval', (array) $args['headers'] ),
 			'user'     => 0,
 			'own'      => true,
-			'passkeys' => array_map( static fn( $passkey ): array => array_diff_key( $passkey->to_array(), array( 'user_id' => true ) ), $this->engine->for_owner( $owner_id ) ),
+			'passkeys' => array_map( static fn( $passkey ): array => array_diff_key( $passkey->to_array(), array( 'owner_id' => true ) ), $this->engine->for_owner( $owner_id ) ),
 			'account'  => null,
 			'signals'  => $this->engine->signals( $owner_id ),
 			'reauth'   => esc_url_raw( (string) $args['reauth'] ),

@@ -104,7 +104,7 @@ trait Registering {
 
 		$passkey = new Passkey(
 			id: 0,
-			user_id: $user->ID,
+			owner_id: $user->ID,
 			credential_id: $new->credential_id,
 			public_key: $new->public_key,
 			algorithm: $new->algorithm->value,

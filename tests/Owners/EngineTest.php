@@ -66,7 +66,7 @@ final class EngineTest extends TestCase {
 		$passkey = $this->add( 1, $device, 'Laptop' );
 
 		$this->assertInstanceOf( Passkey::class, $passkey );
-		$this->assertSame( 1, $passkey->user_id );
+		$this->assertSame( 1, $passkey->owner_id );
 		$this->assertSame( 'customer', $passkey->owner );
 		$this->assertSame( 'Laptop', $passkey->name );
 		$this->assertSame( 64, strlen( $passkey->user_handle ) );

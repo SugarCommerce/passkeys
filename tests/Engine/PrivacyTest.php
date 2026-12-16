@@ -105,7 +105,7 @@ final class PrivacyTest extends TestCase {
 		$store->add(
 			new Passkey(
 				id: 0,
-				user_id: 1,
+				owner_id: 1,
 				credential_id: 'credential',
 				public_key: 'key',
 				algorithm: -7,

@@ -32,7 +32,7 @@ final readonly class Passkey {
 	 * @since 1.0.0
 	 *
 	 * @param int      $id              The row.
-	 * @param int      $user_id         The account.
+	 * @param int      $owner_id        The owner: the WordPress account, or the owner type's ID.
 	 * @param string   $credential_id   The credential ID, raw.
 	 * @param string   $public_key      The COSE key, raw.
 	 * @param int      $algorithm       Its COSE algorithm.
@@ -46,7 +46,7 @@ final readonly class Passkey {
 	 * @param string   $last_used_at    UTC, or '' for never.
 	 * @param string   $owner           What owns it: `user` (a WordPress account,
 	 *                                  the Passkeys engine's), or another owner
-	 *                                  type (Owners\Engine's), when `user_id` is
+	 *                                  type (Owners\Engine's), when `owner_id` is
 	 *                                  that owner's ID.
 	 * @param string   $user_handle     The user handle it was made with, raw, when
 	 *                                  the store keeps one with the passkey (an
@@ -55,7 +55,7 @@ final readonly class Passkey {
 	 */
 	public function __construct(
 		public int $id,
-		public int $user_id,
+		public int $owner_id,
 		public string $credential_id,
 		public string $public_key,
 		public int $algorithm,
@@ -105,7 +105,7 @@ final readonly class Passkey {
 	public function to_array(): array {
 		return array(
 			'id'            => $this->id,
-			'user_id'       => $this->user_id,
+			'owner_id'      => $this->owner_id,
 			'credential_id' => Base64Url::encode( $this->credential_id ),
 			'name'          => $this->name,
 			'provider'      => $this->provider(),

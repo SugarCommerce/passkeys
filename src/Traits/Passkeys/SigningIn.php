@@ -108,7 +108,7 @@ trait SigningIn {
 
 			// Only a WordPress account's: another owner type's passkey
 			// (Owners\Engine) never signs an account in, even from a shared store.
-			$owner = null !== $passkey && Owner::USER === $passkey->owner ? get_userdata( $passkey->user_id ) : false;
+			$owner = null !== $passkey && Owner::USER === $passkey->owner ? get_userdata( $passkey->owner_id ) : false;
 
 			if ( null === $passkey || ! $owner instanceof WP_User || ( null !== $user && $owner->ID !== $user->ID ) ) {
 				throw new Failure( Reason::WrongCredential, 'no passkey with that ID for this sign-in' );

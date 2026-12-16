@@ -16,7 +16,7 @@ use SugarCommerce\Passkeys\Models\Passkey;
 
 /**
  * An owner type's table, as the Store interface is a WordPress account's.
- * A Passkey's `user_id` is the owner's ID here, its `owner` the type, and
+ * A Passkey's `owner_id` is the owner's ID here, its `owner` the type, and
  * its `user_handle` the handle it was made with: a store keeps all three
  * and hands them back, so a passkey moved to another owner (two customers
  * merged) still signs in with the handle on the device.
