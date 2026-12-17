@@ -241,6 +241,12 @@ a customer in -- with the handle it was made with, which it keeps, so
 `move()` (two records of one person made one) leaves it working.
 `forget()` takes an owner's passkeys and handle when the owner goes.
 
+In the browser, `SugarCommercePasskeys.client( { root, words } ).offer( { button,
+onSignedIn, onFailed } )` signs somebody in from your button and from the
+browser's suggestions; it gives back a function that stops it. A page that
+offers it only sometimes loads the script then, with
+`import( Scripts::client_url( 'myshop' ) )`.
+
 `Owners\Screen` draws the owner's Passkeys section on a page of yours:
 add, rename and remove, through those routes, in your words (`words`,
 `labels`, `columns`) and your theme's buttons (`button_class`). Each notice

@@ -11,6 +11,7 @@
  *     const passkeys = SugarCommercePasskeys.client( { root: '/wp-json/myplugin/v1/', nonce } );
  *     await passkeys.add( 'MacBook' );
  *     const { redirect_to } = await passkeys.signIn( { remember: true } );
+ *     const stop = passkeys.offer( { button, onSignedIn, onFailed } ); // The button, and the browser's suggestions.
  *
  * Errors are thrown as PasskeyError with a `code`: the server's error code,
  * or `cancelled` when the person dismissed the prompt, `unsupported`,
@@ -364,7 +365,7 @@
 		const invite = config.invite ? { login: config.invite.login, key: config.invite.key } : undefined;
 		const paths  = invite ? { options: 'invite/options', create: 'invite' } : { options: 'passkeys/options', create: 'passkeys' };
 
-		return {
+		const passkeys = {
 			/**
 			 * Add a passkey to the signed-in account.
 			 *
@@ -469,6 +470,108 @@
 			},
 
 			/**
+			 * Offer signing in with a passkey in one form: from its button and,
+			 * where the browser can, from the suggestions of a box marked
+			 * `autocomplete="username webauthn"`.
+			 *
+			 * One request at a time, which is all a browser allows: a press of
+			 * the button takes the quiet one's place, and the quiet one starts
+			 * again if the press comes to nothing. A passkey picked from the
+			 * suggestions and turned down starts it again twice at most, as a
+			 * password manager that picks by itself would otherwise ask for ever.
+			 *
+			 * Show the button only where supported() says so; nothing is
+			 * offered anywhere else.
+			 *
+			 * @param {{ button: HTMLButtonElement, onSignedIn: function(object): void, onFailed: function(PasskeyError): void, onStart?: function(): void, extra?: object|function(): Promise<object>, remember?: boolean, redirectTo?: string }} options
+			 *        `onSignedIn` is given the sign-in's answer, `onFailed` what was thrown, and `onStart` is called
+			 *        as the button is pressed; the rest is signIn()'s.
+			 * @returns {function(): void} Stops offering: for a form that goes away before anybody signed in.
+			 */
+			offer( { button, onSignedIn, onFailed, onStart = () => {}, ...options } ) {
+				let quiet   = null;
+				let asking  = false;
+				let stopped = ! supported();
+				let tries   = 3;
+
+				const listen = async () => {
+					if ( stopped || ! ( await autofillAvailable() ) || stopped || asking || quiet ) {
+						return;
+					}
+
+					const wait = new AbortController();
+					let answer;
+
+					quiet = wait;
+
+					try {
+						answer = await passkeys.signIn( { ...options, autofill: true, signal: wait.signal } );
+					} catch ( error ) {
+						if ( quiet === wait ) {
+							quiet = null;
+						}
+
+						// Only a passkey that was picked: the browser declining
+						// or the network failing is not something anybody did.
+						if ( error.picked && ! stopped ) {
+							onFailed( error );
+
+							if ( --tries > 0 ) {
+								listen();
+							}
+						}
+
+						return;
+					}
+
+					onSignedIn( answer );
+				};
+
+				const ask = async () => {
+					let answer;
+
+					if ( quiet ) {
+						quiet.abort();
+						quiet = null;
+					}
+
+					asking          = true;
+					button.disabled = true;
+					onStart();
+
+					try {
+						answer = await passkeys.signIn( options );
+					} catch ( error ) {
+						asking          = false;
+						button.disabled = false;
+
+						if ( ! stopped ) {
+							onFailed( error );
+							listen();
+						}
+
+						return;
+					}
+
+					onSignedIn( answer );
+				};
+
+				button.addEventListener( 'click', ask );
+				listen();
+
+				return () => {
+					stopped = true;
+					button.removeEventListener( 'click', ask );
+					button.disabled = false;
+
+					if ( quiet ) {
+						quiet.abort();
+						quiet = null;
+					}
+				};
+			},
+
+			/**
 			 * The passkeys on an account.
 			 *
 			 * @param {number} [user] Another account, for an administrator.
@@ -559,6 +662,8 @@
 				return request( 'POST', 'account/recovery-codes' );
 			},
 		};
+
+		return passkeys;
 	}
 
 	window.SugarCommercePasskeys = { client, supported, autofillAvailable, requestOptions, asJSON, PasskeyError };

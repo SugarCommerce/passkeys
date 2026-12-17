@@ -42,6 +42,27 @@ final class Scripts {
 	}
 
 	/**
+	 * The client's address, for a page that fetches it only when it is
+	 * wanted -- a checkout whose sign-in is a step of its own -- with
+	 * `import()`. It puts itself on `window` either way.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $context The plugin's prefix.
+	 *
+	 * @return string '' when the file is not there.
+	 */
+	public static function client_url( string $context ): string {
+		$script = wp_scripts()->query( self::client( $context ) );
+
+		if ( ! $script || ! is_string( $script->src ) ) {
+			return '';
+		}
+
+		return $script->ver ? add_query_arg( 'ver', (string) $script->ver, $script->src ) : $script->src;
+	}
+
+	/**
 	 * Load the Passkeys section's script and styles (profile.js, with the
 	 * client, and passkeys.css): for a section drawn by a plugin of its
 	 * own, such as an owner type's (Owners\Screen).
