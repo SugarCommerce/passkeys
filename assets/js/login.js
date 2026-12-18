@@ -56,7 +56,10 @@
 		const form   = box.closest( 'form' );
 		const button = box.querySelector( '.sc-passkeys-login__button' );
 		const error  = box.querySelector( '.sc-passkeys-login__error' );
-		const label  = button.textContent;
+		// The words alone change, so an icon before them stays (a theme's copy
+		// of the template without the span changes the whole button).
+		const text   = button.querySelector( '.sc-passkeys-login__label' ) || button;
+		const label  = text.textContent;
 
 		// wp-login.php's login_form fires above "Remember me" and the submit
 		// button: the passkey belongs after them, as the other way in. Other
@@ -98,8 +101,8 @@
 		 * @param {{ redirect_to: string }} result The sign-in.
 		 */
 		function arrive( result ) {
-			button.disabled    = true;
-			button.textContent = words.signed_in || label;
+			button.disabled  = true;
+			text.textContent = words.signed_in || label;
 			window.location.assign( result.redirect_to || window.location.href );
 		}
 
@@ -152,14 +155,14 @@
 			}
 
 			say( '' );
-			button.disabled    = true;
-			button.textContent = words.working || label;
+			button.disabled  = true;
+			text.textContent = words.working || label;
 
 			try {
 				arrive( await client.signIn( formOptions() ) );
 			} catch ( failure ) {
-				button.disabled    = false;
-				button.textContent = label;
+				button.disabled  = false;
+				text.textContent = label;
 				failed( failure );
 
 				if ( listening === box ) {

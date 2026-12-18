@@ -168,6 +168,15 @@ echo $form->html( [ 'password' => false, 'redirect' => home_url( '/account/' ) ]
 The button script picks up every button on the page, including ones added
 later (a login form loaded over AJAX, as EDD's checkout does).
 
+The button can carry your plugin's icon before its words: pass the path of an
+SVG file as `Login`'s fourth argument. It is read only when a button is drawn,
+and filled in the words' colour (`currentColor`); with none, the button is
+its words alone.
+
+```php
+( new Login( $passkeys, 'myplugin', 'myplugin/v1', __DIR__ . '/assets/icon.svg' ) )->hooks();
+```
+
 ## Templates
 
 The markup is in `templates/` (sugarcommerce/templates): `login/button.php`,

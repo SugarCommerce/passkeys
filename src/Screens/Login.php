@@ -25,6 +25,12 @@ use SugarCommerce\Plugin\Assets;
  *
  *     ( new Login( $passkeys, 'myplugin', 'myplugin/v1' ) )->hooks();
  *
+ * The button can carry the plugin's own icon before its words: the path of
+ * an SVG file of the plugin's, read only when a button is drawn and filled
+ * in the words' colour; none by default.
+ *
+ *     new Login( $passkeys, 'myplugin', 'myplugin/v1', __DIR__ . '/assets/icon.svg' )
+ *
  * @since 1.0.0
  */
 final class Login {
@@ -37,11 +43,13 @@ final class Login {
 	 * @param Passkeys $passkeys  The engine: no passkey anywhere, no button.
 	 * @param string   $context   The plugin's prefix, for handles.
 	 * @param string   $namespace The REST namespace the routes are under.
+	 * @param string   $icon      The path of an SVG file put before the button's words: the plugin's own icon. None by default.
 	 */
 	public function __construct(
 		private readonly Passkeys $passkeys,
 		private readonly string $context,
 		private readonly string $namespace,
+		private readonly string $icon = '',
 	) {}
 
 	/**
@@ -237,7 +245,22 @@ final class Login {
 				'class'   => (string) $form['class'],
 				'divider' => (bool) $form['divider'],
 				'shown'   => (bool) $form['shown'],
+				'icon'    => $this->icon_markup(),
 			)
 		);
+	}
+
+	/**
+	 * The icon's markup, read from its file: '' for none, or for a file
+	 * that is not there.
+	 *
+	 * @return string
+	 */
+	private function icon_markup(): string {
+		if ( '' === $this->icon || ! is_readable( $this->icon ) ) {
+			return '';
+		}
+
+		return trim( (string) file_get_contents( $this->icon ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A file of the plugin's own, not a web address.
 	}
 }
