@@ -1,6 +1,6 @@
 {
   "name": "sugarcommerce/passkeys",
-  "description": "Passkeys for WordPress: sign in with Face ID, Touch ID, Windows Hello, a phone or a security key, verified to the WebAuthn specification with no third-party library.",
+  "description": "Passkey sign-in for WordPress: Face ID, Touch ID, Windows Hello and security keys.",
   "homepage": "https://github.com/sugarcommerce/passkeys",
   "type": "library",
   "license": "GPL-2.0-or-later",
