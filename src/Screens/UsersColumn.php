@@ -13,7 +13,7 @@ declare( strict_types=1 );
 namespace SugarCommerce\Passkeys\Screens;
 
 use SugarCommerce\Passkeys\Passkeys;
-use SugarCommerce\Text\Input;
+use SugarCommerce\Sanitize\Input;
 use WP_User;
 
 /**

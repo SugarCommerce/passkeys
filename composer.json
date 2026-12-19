@@ -61,6 +61,13 @@
       "options": {
         "symlink": false
       }
+    },
+    {
+      "type": "path",
+      "url": "../sanitize",
+      "options": {
+        "symlink": false
+      }
     }
   ],
   "require": {
@@ -70,9 +77,9 @@
     "ext-sodium": "*",
     "sugarcommerce/plugin": "dev-main",
     "sugarcommerce/privacy": "dev-main",
+    "sugarcommerce/sanitize": "dev-main",
     "sugarcommerce/security": "dev-main",
-    "sugarcommerce/templates": "dev-main",
-    "sugarcommerce/text": "dev-main"
+    "sugarcommerce/templates": "dev-main"
   },
   "require-dev": {
     "phpcompatibility/phpcompatibility-wp": "^2.1",
