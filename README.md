@@ -171,10 +171,15 @@ later (a login form loaded over AJAX, as EDD's checkout does).
 The button can carry your plugin's icon before its words: pass the path of an
 SVG file as `Login`'s fourth argument. It is read only when a button is drawn,
 and filled in the words' colour (`currentColor`); with none, the button is
-its words alone.
+its words alone. Pass a function that gives the path instead and it is asked
+as each button is drawn, so a filter on the path is heard from a theme too,
+which loads after your plugin made the `Login`.
 
 ```php
-( new Login( $passkeys, 'myplugin', 'myplugin/v1', __DIR__ . '/assets/icon.svg' ) )->hooks();
+( new Login( $passkeys, 'myplugin', 'myplugin/v1', __DIR__ . '/assets/icons/key.svg' ) )->hooks();
+
+$icon = static fn(): string => (string) apply_filters( 'myplugin_icon', __DIR__ . '/assets/icons/key.svg' );
+( new Login( $passkeys, 'myplugin', 'myplugin/v1', $icon ) )->hooks();
 ```
 
 ## Templates

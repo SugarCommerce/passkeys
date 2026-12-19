@@ -12,6 +12,7 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\Passkeys\Screens;
 
+use Closure;
 use SugarCommerce\Passkeys\Passkeys;
 use SugarCommerce\Plugin\Assets;
 
@@ -27,9 +28,12 @@ use SugarCommerce\Plugin\Assets;
  *
  * The button can carry the plugin's own icon before its words: the path of
  * an SVG file of the plugin's, read only when a button is drawn and filled
- * in the words' colour; none by default.
+ * in the words' colour; none by default. Or a function that gives the
+ * path, asked as each button is drawn -- so a filter on it is heard from a
+ * theme too, which loads after the plugin made this.
  *
- *     new Login( $passkeys, 'myplugin', 'myplugin/v1', __DIR__ . '/assets/icon.svg' )
+ *     new Login( $passkeys, 'myplugin', 'myplugin/v1', __DIR__ . '/assets/icons/key.svg' )
+ *     new Login( $passkeys, 'myplugin', 'myplugin/v1', static fn(): string => apply_filters( 'myplugin_icon', $path ) )
  *
  * @since 1.0.0
  */
@@ -43,13 +47,13 @@ final class Login {
 	 * @param Passkeys $passkeys  The engine: no passkey anywhere, no button.
 	 * @param string   $context   The plugin's prefix, for handles.
 	 * @param string   $namespace The REST namespace the routes are under.
-	 * @param string   $icon      The path of an SVG file put before the button's words: the plugin's own icon. None by default.
+	 * @param string|Closure $icon The path of an SVG file put before the button's words -- the plugin's own icon -- or a function giving it. None by default.
 	 */
 	public function __construct(
 		private readonly Passkeys $passkeys,
 		private readonly string $context,
 		private readonly string $namespace,
-		private readonly string $icon = '',
+		private readonly string|Closure $icon = '',
 	) {}
 
 	/**
@@ -257,10 +261,12 @@ final class Login {
 	 * @return string
 	 */
 	private function icon_markup(): string {
-		if ( '' === $this->icon || ! is_readable( $this->icon ) ) {
+		$icon = $this->icon instanceof Closure ? ( $this->icon )() : $this->icon;
+
+		if ( ! is_string( $icon ) || '' === $icon || ! is_readable( $icon ) ) {
 			return '';
 		}
 
-		return trim( (string) file_get_contents( $this->icon ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A file of the plugin's own, not a web address.
+		return trim( (string) file_get_contents( $icon ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A file of the plugin's own, not a web address.
 	}
 }
