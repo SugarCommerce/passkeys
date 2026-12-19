@@ -1,7 +1,7 @@
 {
   "name": "sugarcommerce/passkeys",
   "description": "Passkey sign-in for WordPress: Face ID, Touch ID, Windows Hello and security keys.",
-  "homepage": "https://github.com/sugarcommerce/passkeys",
+  "homepage": "https://github.com/SugarCommerce/passkeys",
   "type": "library",
   "license": "GPL-2.0-or-later",
   "authors": [
@@ -112,7 +112,7 @@
     "format:check": "phpcs --standard=phpcs-format.xml.dist"
   },
   "support": {
-    "issues": "https://github.com/sugarcommerce/passkeys/issues",
-    "source": "https://github.com/sugarcommerce/passkeys"
+    "issues": "https://github.com/SugarCommerce/passkeys/issues",
+    "source": "https://github.com/SugarCommerce/passkeys"
   }
 }
